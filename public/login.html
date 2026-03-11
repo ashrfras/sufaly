@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login | Sufaly</title>
+  <meta name="description" content="Sign in to your Sufaly account." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <header class="sticky top-0 z-50 border-b border-[color:var(--gold-soft)] bg-[rgba(25,23,29,.86)] backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10">
+      <div class="h-20 flex items-center justify-between gap-6">
+        <a href="/" class="flex items-center gap-3 min-w-0">
+          <img src="/img/logo.png" alt="Sufaly" class="h-[58px] w-auto shrink-0" />
+          <div>
+            <div class="text-[1.05rem] font-semibold tracking-[0.02em] gold">Sufaly</div>
+            <div class="text-[11px] uppercase tracking-[0.18em] text-[color:var(--text-muted)]">Private creator platform</div>
+          </div>
+        </a>
+        <div class="flex items-center gap-3">
+          <a href="/login" class="hidden sm:inline-flex px-4 py-2.5 text-sm btn-secondary">Sign In</a>
+          <a href="/join" class="inline-flex px-5 py-2.5 text-sm font-semibold btn-primary">Apply Now</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 pt-14 md:pt-20 pb-16 md:pb-20">
+        <div class="grid lg:grid-cols-2 gap-8 lg:gap-12 items-start max-w-5xl">
+          <div class="page-hero">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full pill text-xs tracking-[0.14em] uppercase">
+              <span class="w-1.5 h-1.5 rounded-full bg-[color:var(--gold)]"></span>
+              Account Access
+            </div>
+            <h1 class="mt-6 text-4xl sm:text-5xl font-semibold leading-[1.08] tracking-[-0.03em]">Sign In to Sufaly</h1>
+            <p class="mt-5 text-base sm:text-lg leading-8 text-[color:var(--text-secondary)] max-w-2xl">Access your creator dashboard, content controls, and subscriber tools from one secure place.</p>
+            <div class="mt-8 rounded-[20px] surface p-5 text-sm leading-7 text-[color:var(--text-secondary)]">
+              New here? <a href="/join" class="gold font-medium">Apply as a creator</a> to request your account.
+            </div>
+          </div>
+
+          <form class="rounded-[24px] surface p-6 sm:p-7 space-y-5" action="#" method="post">
+            <div class="form-field">
+              <label for="email">Email Address</label>
+              <input id="email" class="form-input" type="email" name="email" placeholder="name@email.com" required />
+            </div>
+
+            <div class="form-field">
+              <label for="password">Password</label>
+              <input id="password" class="form-input" type="password" name="password" placeholder="••••••••" required />
+            </div>
+
+            <div class="flex items-center justify-between gap-4 text-sm">
+              <label class="inline-flex items-center gap-2 text-[color:var(--text-secondary)]">
+                <input type="checkbox" class="accent-[color:var(--gold)]" name="remember" />
+                Keep me signed in
+              </label>
+              <a href="#" class="gold">Forgot password?</a>
+            </div>
+
+            <button class="w-full inline-flex items-center justify-center px-6 py-3.5 text-sm sm:text-base font-semibold btn-primary" type="submit">Sign In</button>
+
+            <div class="text-sm text-center text-[color:var(--text-secondary)]">
+              By signing in, you agree to our
+              <a href="/terms" class="gold">Terms</a>
+              and
+              <a href="/privacy" class="gold">Privacy Policy</a>.
+            </div>
+          </form>
+        </div>
+
+        <div class="mt-16 h-px gold-line"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-[color:var(--gold-soft)]">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10 py-12">
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-10">
+        <div>
+          <div class="flex items-center gap-3">
+            <img src="/img/logo.png" alt="Sufaly" class="h-12 w-auto" />
+            <div>
+              <div class="font-semibold gold">Sufaly</div>
+              <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">Private creator platform</div>
+            </div>
+          </div>
+          <p class="mt-4 text-sm leading-7 text-[color:var(--text-secondary)] max-w-xs">A private platform for creators who want paid access, paid interaction, and more control.</p>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">Platform</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/join" class="footer-link">Apply as a Creator</a>
+            <a href="/login" class="footer-link">Sign In</a>
+            <a href="/contact" class="footer-link">Contact</a>
+            <a href="/faq" class="footer-link">FAQ</a>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">Legal</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/terms" class="footer-link">Terms of Service</a>
+            <a href="/privacy" class="footer-link">Privacy Policy</a>
+            <a href="/cookies" class="footer-link">Cookie Policy</a>
+            <a href="/acceptable-use" class="footer-link">Acceptable Use Policy</a>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">More</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/dmca" class="footer-link">DMCA Policy</a>
+            <a href="/refunds" class="footer-link">Refund Policy</a>
+            <a href="/earnings" class="footer-link">Creator Earnings</a>
+            <a href="/guidelines" class="footer-link">Creator Guidelines</a>
+          </div>
+        </div>
+      </div>
+      <div class="mt-10 pt-6 border-t border-[color:var(--gold-soft)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-[color:var(--text-muted)]">
+        <div>© 2026 Sufaly. All rights reserved.</div>
+        <div class="flex flex-wrap gap-x-5 gap-y-2">
+          <a href="/terms" class="footer-link">Terms</a>
+          <a href="/privacy" class="footer-link">Privacy</a>
+          <a href="/cookies" class="footer-link">Cookies</a>
+          <a href="/contact" class="footer-link">Contact</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
