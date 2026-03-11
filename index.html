@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sufaly</title>
+  <meta name="description" content="A private creator platform built for premium access, paid interaction, and creator privacy." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --bg-main:#19171D;
+      --bg-elevated:#1c1a21;
+      --bg-surface:#1b1920;
+      --bg-surface-2:#1e1c24;
+      --text-primary:#f3efe6;
+      --text-secondary:#d8d2c6;
+      --text-muted:#a39cab;
+      --gold:#c49049;
+      --gold-soft:#c490491a;
+      --gold-mid:#c4904933;
+    }
+    html,body{
+      background:var(--bg-main);
+      color:var(--text-primary);
+      font-family:'Poppins',sans-serif;
+    }
+    .gold{ color:var(--gold); }
+    .surface{ background:var(--bg-surface); border:1px solid var(--gold-soft); }
+    .surface-2{ background:var(--bg-surface-2); border:1px solid var(--gold-soft); }
+    .btn-primary{
+      background:var(--gold);
+      color:var(--bg-main);
+      border:1px solid var(--gold);
+      border-radius:14px;
+      transition:.18s ease;
+      box-shadow:0 10px 30px rgba(196,144,73,.14);
+    }
+    .btn-primary:hover{ transform:translateY(-1px); }
+    .btn-secondary{
+      background:transparent;
+      color:var(--text-primary);
+      border:1px solid var(--gold-soft);
+      border-radius:14px;
+      transition:.18s ease;
+    }
+    .btn-secondary:hover{
+      transform:translateY(-1px);
+      border-color:var(--gold-mid);
+      background:rgba(255,255,255,.02);
+    }
+    .pill{
+      border:1px solid var(--gold-soft);
+      background:rgba(255,255,255,.02);
+      color:var(--text-secondary);
+    }
+    .gold-line{
+      background:linear-gradient(90deg,transparent,rgba(196,144,73,.42),transparent);
+    }
+    .photo-card{
+      position:relative;
+      overflow:hidden;
+      border:1px solid var(--gold-soft);
+      border-radius:24px;
+      background:var(--bg-surface-2);
+    }
+    .photo-card img{
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      display:block;
+    }
+    .photo-fade{
+      position:absolute;
+      inset:0;
+      background:linear-gradient(to top, rgba(25,23,29,.75), rgba(25,23,29,.12));
+    }
+    .footer-link{ color:var(--text-secondary); transition:.18s ease; }
+    .footer-link:hover{ color:var(--text-primary); }
+  </style>
+</head>
+<body>
+  <header class="sticky top-0 z-50 border-b border-[color:var(--gold-soft)] bg-[rgba(25,23,29,.86)] backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10">
+      <div class="h-20 flex items-center justify-between gap-6">
+        <a href="/" class="flex items-center gap-3 min-w-0">
+          <img src="img/logo.png" alt="Sufaly" class="h-[58px] w-auto shrink-0" />
+          <div>
+            <div class="text-[1.05rem] font-semibold tracking-[0.02em] gold">Sufaly</div>
+            <div class="text-[11px] uppercase tracking-[0.18em] text-[color:var(--text-muted)]">Private creator platform</div>
+          </div>
+        </a>
+        <nav class="hidden md:flex items-center gap-7 text-sm text-[color:var(--text-secondary)]">
+          <a href="#how" class="hover:text-[color:var(--text-primary)]">How It Works</a>
+          <a href="#features" class="hover:text-[color:var(--text-primary)]">Features</a>
+          <a href="#privacy" class="hover:text-[color:var(--text-primary)]">Privacy</a>
+          <a href="#faq" class="hover:text-[color:var(--text-primary)]">FAQ</a>
+        </nav>
+        <div class="flex items-center gap-3">
+          <a href="/login" class="hidden sm:inline-flex px-4 py-2.5 text-sm btn-secondary">Sign In</a>
+          <a href="/join" class="inline-flex px-5 py-2.5 text-sm font-semibold btn-primary">Apply Now</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 pt-14 md:pt-20 pb-16 md:pb-20">
+        <div class="grid lg:grid-cols-[1.05fr_.95fr] gap-10 lg:gap-14 items-center">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full pill text-xs tracking-[0.14em] uppercase">
+              <span class="w-1.5 h-1.5 rounded-full bg-[color:var(--gold)]"></span>
+              Built for private paid access
+            </div>
+
+            <h1 class="mt-6 text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-[-0.03em] max-w-4xl">
+              A private space where your
+              <span class="gold">content</span>,
+              <span class="gold">time</span>,
+              and <span class="gold">attention</span>
+              have value.
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg leading-8 text-[color:var(--text-secondary)] max-w-2xl">
+              Sufaly helps creators build a paid audience in a more private and controlled way. Share exclusive content, receive gifts, and turn simple interaction into real income.
+            </p>
+
+            <div class="mt-8 flex flex-col sm:flex-row gap-4">
+              <a href="/join" class="inline-flex items-center justify-center px-6 py-4 text-sm sm:text-base font-semibold btn-primary">Apply as a Creator</a>
+              <a href="#how" class="inline-flex items-center justify-center px-6 py-4 text-sm sm:text-base btn-secondary">See How It Works</a>
+            </div>
+
+            <div class="mt-10 grid sm:grid-cols-3 gap-4 max-w-3xl">
+              <div class="rounded-2xl surface p-4">
+                <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">Paid Content</div>
+                <div class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">Your content is for paying followers, not for free browsing.</div>
+              </div>
+              <div class="rounded-2xl surface p-4">
+                <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">Paid Messages</div>
+                <div class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">Talking to you can be part of the premium experience.</div>
+              </div>
+              <div class="rounded-2xl surface p-4">
+                <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">Paid Support</div>
+                <div class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">Likes and gifts become real signs of support.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="photo-card aspect-[4/5] sm:mt-10">
+              <img src="img/hero1.jpg" alt="Creator portrait" />
+              <div class="photo-fade"></div>
+              <div class="absolute left-5 right-5 bottom-5">
+                <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--gold)]">Premium Presence</div>
+                <div class="mt-2 text-lg font-semibold">A stronger position</div>
+              </div>
+            </div>
+            <div class="space-y-4">
+              <div class="photo-card aspect-[4/3]">
+                <img src="img/hero2.jpg" alt="Creator detail" />
+                <div class="photo-fade"></div>
+                <div class="absolute left-5 right-5 bottom-5">
+                  <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--gold)]">Private Access</div>
+                </div>
+              </div>
+              <div class="photo-card aspect-[4/3]">
+                <img src="img/hero3.jpg" alt="Creator lifestyle" />
+                <div class="photo-fade"></div>
+                <div class="absolute left-5 right-5 bottom-5">
+                  <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--gold)]">Paid Interaction</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-16 h-px gold-line"></div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 py-20 md:py-24">
+        <div class="max-w-3xl">
+          <div class="text-xs uppercase tracking-[0.18em] text-[color:var(--gold)]">How it works</div>
+          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Simple for creators. Clear for followers.</h2>
+          <p class="mt-5 text-base leading-8 text-[color:var(--text-secondary)]">
+            Sufaly is built to make the idea easy to understand. You create your page, share content in a private paid space, and let followers support you through access, messages, likes, and gifts.
+          </p>
+        </div>
+
+        <div class="mt-12 grid lg:grid-cols-3 gap-6">
+          <div class="rounded-[24px] surface p-6">
+            <div class="w-10 h-10 rounded-xl border border-[color:var(--gold-soft)] flex items-center justify-center text-[color:var(--gold)] text-sm font-semibold">01</div>
+            <h3 class="mt-5 text-xl font-semibold">Create your page</h3>
+            <p class="mt-4 text-sm leading-7 text-[color:var(--text-secondary)]">Set up your profile and present yourself the way you want. Keep it simple, clean, and private.</p>
+          </div>
+          <div class="rounded-[24px] surface p-6">
+            <div class="w-10 h-10 rounded-xl border border-[color:var(--gold-soft)] flex items-center justify-center text-[color:var(--gold)] text-sm font-semibold">02</div>
+            <h3 class="mt-5 text-xl font-semibold">Share paid content</h3>
+            <p class="mt-4 text-sm leading-7 text-[color:var(--text-secondary)]">Post content for people who are ready to pay. Your work stays in a private premium environment.</p>
+          </div>
+          <div class="rounded-[24px] surface p-6">
+            <div class="w-10 h-10 rounded-xl border border-[color:var(--gold-soft)] flex items-center justify-center text-[color:var(--gold)] text-sm font-semibold">03</div>
+            <h3 class="mt-5 text-xl font-semibold">Earn from interaction</h3>
+            <p class="mt-4 text-sm leading-7 text-[color:var(--text-secondary)]">Followers can pay for access, send messages, like your posts, and offer gifts. Every action can carry value.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 py-20 md:py-24">
+        <div class="grid lg:grid-cols-[.95fr_1.05fr] gap-10 lg:gap-14 items-start">
+          <div>
+            <div class="text-xs uppercase tracking-[0.18em] text-[color:var(--gold)]">Features</div>
+            <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Everything is built around value.</h2>
+            <p class="mt-5 text-base leading-8 text-[color:var(--text-secondary)]">
+              On many platforms, creators are pushed to give more and more for free. Sufaly takes a different path. The platform is built for premium access and meaningful paid support.
+            </p>
+            <div class="mt-8 photo-card aspect-[16/10]">
+              <img src="img/creator.jpg" alt="Premium creator scene" />
+              <div class="photo-fade"></div>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-5">
+            <div class="rounded-[22px] surface p-5">
+              <h3 class="text-lg font-semibold">Paid likes</h3>
+              <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">A like is more than a click. It can be a paid sign of attention.</p>
+            </div>
+            <div class="rounded-[22px] surface p-5">
+              <h3 class="text-lg font-semibold">Gifts</h3>
+              <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">Followers can send gifts as direct support in a simple and clear way.</p>
+            </div>
+            <div class="rounded-[22px] surface p-5">
+              <h3 class="text-lg font-semibold">Paid messages</h3>
+              <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">Your time matters. Talking to you does not have to be free.</p>
+            </div>
+            <div class="rounded-[22px] surface p-5">
+              <h3 class="text-lg font-semibold">Private content</h3>
+              <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">Your content stays inside a private space made for paying followers.</p>
+            </div>
+            <div class="rounded-[22px] surface p-5 sm:col-span-2">
+              <h3 class="text-lg font-semibold">A better audience</h3>
+              <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">The goal is not random traffic. The goal is an audience that understands your value and is ready to pay for closer access.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 py-20 md:py-24">
+        <div class="grid lg:grid-cols-2 gap-10 lg:gap-16 items-start">
+          <div>
+            <div class="text-xs uppercase tracking-[0.18em] text-[color:var(--gold)]">Privacy</div>
+            <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Private by design.</h2>
+            <p class="mt-5 text-base leading-8 text-[color:var(--text-secondary)]">Sufaly is made for creators who want control. You decide how you present yourself, what you share, and how close followers can get.</p>
+            <div class="mt-8 space-y-4">
+              <div class="rounded-2xl surface p-5">
+                <div class="text-sm font-medium">More control</div>
+                <p class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">You choose your level of visibility and keep stronger boundaries.</p>
+              </div>
+              <div class="rounded-2xl surface p-5">
+                <div class="text-sm font-medium">Private audience flow</div>
+                <p class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">Content is shared inside private access paths, not wide open public spaces.</p>
+              </div>
+              <div class="rounded-2xl surface p-5">
+                <div class="text-sm font-medium">Premium position</div>
+                <p class="mt-2 text-sm leading-7 text-[color:var(--text-secondary)]">Distance and boundaries can make your position stronger, not weaker.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-5">
+            <div class="photo-card aspect-[16/10]">
+              <img src="img/privacy.jpg" alt="Private creator lifestyle" />
+              <div class="photo-fade"></div>
+            </div>
+            <div class="rounded-[28px] surface-2 p-6 md:p-7">
+              <div class="rounded-[22px] border border-[color:var(--gold-soft)] p-6">
+                <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">What this means</div>
+                <div class="mt-6 space-y-5">
+                  <div class="border-b border-[color:var(--gold-soft)] pb-5">
+                    <div class="text-base font-medium">You do not need free exposure to build income.</div>
+                  </div>
+                  <div class="border-b border-[color:var(--gold-soft)] pb-5">
+                    <div class="text-base font-medium">You do not need free messaging to keep interest.</div>
+                  </div>
+                  <div>
+                    <div class="text-base font-medium">You can stay more private while still earning.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 py-20 md:py-24">
+        <div class="rounded-[32px] surface-2 p-7 sm:p-10 md:p-12 grid lg:grid-cols-[1fr_.8fr] gap-8 items-center">
+          <div>
+            <div class="text-xs uppercase tracking-[0.18em] text-[color:var(--gold)]">Why creators choose it</div>
+            <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-tight">
+              Your content should have a price. Your time should have a price.
+            </h2>
+            <p class="mt-5 text-base leading-8 text-[color:var(--text-secondary)]">
+              Sufaly gives you a cleaner way to build a premium paid space around your presence. It is simple to understand, easy to explain, and built for people who do not want to give everything away for free.
+            </p>
+            <div class="mt-8 flex flex-col sm:flex-row gap-4">
+              <a href="/join" class="inline-flex items-center justify-center px-6 py-4 text-sm sm:text-base font-semibold btn-primary">Apply as a Creator</a>
+              <a href="/contact" class="inline-flex items-center justify-center px-6 py-4 text-sm sm:text-base btn-secondary">Contact Us</a>
+            </div>
+          </div>
+          <div class="photo-card aspect-[4/5] max-w-[420px] lg:ml-auto">
+            <img src="img/portrait.jpg" alt="Creator portrait" />
+            <div class="photo-fade"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="max-w-7xl mx-auto px-6 sm:px-10 py-20 md:py-24">
+        <div class="max-w-3xl">
+          <div class="text-xs uppercase tracking-[0.18em] text-[color:var(--gold)]">FAQ</div>
+          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-[-0.03em]">Common questions</h2>
+        </div>
+        <div class="mt-12 grid lg:grid-cols-2 gap-5">
+          <div class="rounded-[22px] surface p-6">
+            <h3 class="text-lg font-semibold">What is Sufaly?</h3>
+            <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">A private creator platform focused on paid access, paid interaction, and creator privacy.</p>
+          </div>
+          <div class="rounded-[22px] surface p-6">
+            <h3 class="text-lg font-semibold">Is it made for free public posting?</h3>
+            <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">No. It is built for a more private and premium model.</p>
+          </div>
+          <div class="rounded-[22px] surface p-6">
+            <h3 class="text-lg font-semibold">Can followers talk to creators?</h3>
+            <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">Yes. Messaging can be part of the paid experience.</p>
+          </div>
+          <div class="rounded-[22px] surface p-6">
+            <h3 class="text-lg font-semibold">Why focus on privacy?</h3>
+            <p class="mt-3 text-sm leading-7 text-[color:var(--text-secondary)]">Because many creators want more control, stronger boundaries, and a better audience model.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-[color:var(--gold-soft)]">
+    <div class="max-w-7xl mx-auto px-6 sm:px-10 py-12">
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-10">
+        <div>
+          <div class="flex items-center gap-3">
+            <img src="img/logo.png" alt="Sufaly" class="h-12 w-auto" />
+            <div>
+              <div class="font-semibold gold">Sufaly</div>
+              <div class="text-xs uppercase tracking-[0.16em] text-[color:var(--text-muted)]">Private creator platform</div>
+            </div>
+          </div>
+          <p class="mt-4 text-sm leading-7 text-[color:var(--text-secondary)] max-w-xs">A private platform for creators who want paid access, paid interaction, and more control.</p>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">Platform</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/join" class="footer-link">Apply as a Creator</a>
+            <a href="/login" class="footer-link">Sign In</a>
+            <a href="/contact" class="footer-link">Contact</a>
+            <a href="/faq" class="footer-link">FAQ</a>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">Legal</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/terms" class="footer-link">Terms of Service</a>
+            <a href="/privacy" class="footer-link">Privacy Policy</a>
+            <a href="/cookies" class="footer-link">Cookie Policy</a>
+            <a href="/acceptable-use" class="footer-link">Acceptable Use Policy</a>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-[color:var(--text-primary)]">More</div>
+          <div class="mt-4 flex flex-col gap-3 text-sm">
+            <a href="/dmca" class="footer-link">DMCA Policy</a>
+            <a href="/refunds" class="footer-link">Refund Policy</a>
+            <a href="/earnings" class="footer-link">Creator Earnings</a>
+            <a href="/guidelines" class="footer-link">Creator Guidelines</a>
+          </div>
+        </div>
+      </div>
+      <div class="mt-10 pt-6 border-t border-[color:var(--gold-soft)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-[color:var(--text-muted)]">
+        <div>© 2026 Sufaly. All rights reserved.</div>
+        <div class="flex flex-wrap gap-x-5 gap-y-2">
+          <a href="/terms" class="footer-link">Terms</a>
+          <a href="/privacy" class="footer-link">Privacy</a>
+          <a href="/cookies" class="footer-link">Cookies</a>
+          <a href="/contact" class="footer-link">Contact</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
