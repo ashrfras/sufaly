@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sufaly Settings</title>
+  <meta name="description" content="Minimal creator settings page." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root{
+      --bg:#19171D;
+      --panel:#1D1A22;
+      --panel-2:#211E27;
+      --line:rgba(196,144,73,.12);
+      --line-strong:rgba(196,144,73,.22);
+      --gold:#C49049;
+      --text:#F5F1E8;
+      --muted:#AAA2AF;
+      --soft:#D8D1C6;
+    }
+
+    html, body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:'Poppins',sans-serif;
+    }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+    }
+
+    .panel-2{
+      background:var(--panel-2);
+      border:1px solid var(--line);
+    }
+
+    .gold{ color:var(--gold); }
+    .soft{ color:var(--soft); }
+    .muted{ color:var(--muted); }
+    .line{ border-color:var(--line); }
+    .line-strong{ border-color:var(--line-strong); }
+
+    .btn-gold{
+      background:var(--gold);
+      color:#16131A;
+      border:1px solid var(--gold);
+      transition:.18s ease;
+    }
+
+    .btn-gold:hover{
+      transform:translateY(-1px);
+      filter:brightness(1.03);
+    }
+
+    .btn-soft{
+      background:rgba(255,255,255,.02);
+      border:1px solid var(--line);
+      color:var(--text);
+      transition:.18s ease;
+    }
+
+    .btn-soft:hover{
+      background:rgba(255,255,255,.035);
+      border-color:var(--line-strong);
+    }
+
+    .avatar-ring{
+      border:1px solid var(--line-strong);
+      background:rgba(255,255,255,.03);
+    }
+
+    .field{
+      background:rgba(255,255,255,.02);
+      border:1px solid var(--line);
+      color:var(--text);
+      transition:.18s ease;
+    }
+
+    .field:focus{
+      outline:none;
+      border-color:rgba(196,144,73,.35);
+      box-shadow:0 0 0 3px rgba(196,144,73,.08);
+      background:rgba(255,255,255,.03);
+    }
+
+    .field::placeholder,
+    textarea::placeholder{
+      color:var(--muted);
+    }
+
+    @media (min-width:1024px){
+      .settings-sidebar{
+        position:sticky;
+        top:92px;
+        align-self:start;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="min-h-screen pb-24 md:pb-8">
+    <!-- Top bar -->
+    <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="h-[72px] flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
+              S
+            </div>
+            <div class="min-w-0">
+              <div class="font-semibold tracking-[0.02em]">Sufaly</div>
+              <div class="text-[11px] uppercase tracking-[0.16em] muted">Settings</div>
+            </div>
+          </div>
+
+          <nav class="hidden md:flex items-center gap-2">
+            <a href="/dashboard" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Dashboard</a>
+            <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
+            <a href="/settings" aria-current="page" class="px-4 py-2 rounded-xl btn-soft border line-strong gold text-sm font-medium">Settings</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+      <div class="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-5 lg:gap-6">
+        <!-- Sidebar -->
+        <aside class="space-y-5 hidden lg:block settings-sidebar">
+          <section class="panel rounded-[26px] p-5">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0">
+                NA
+              </div>
+              <div class="min-w-0">
+                <div class="text-lg font-semibold">Nadia Alim</div>
+                <div class="mt-1 text-sm muted">@nadia</div>
+              </div>
+            </div>
+
+            <p class="mt-4 text-sm leading-7 soft">
+              Manage your public creator profile and your payout wallet information.
+            </p>
+          </section>
+
+          <section class="panel rounded-[26px] p-5">
+            <div class="text-[11px] uppercase tracking-[0.14em] muted">Sections</div>
+
+            <div class="mt-4 space-y-2">
+              <a href="#personal-information" class="h-11 px-4 rounded-xl btn-soft border line-strong gold text-sm font-medium flex items-center">
+                Personal Information
+              </a>
+              <a href="#payout-information" class="h-11 px-4 rounded-xl btn-soft text-sm font-medium flex items-center">
+                Payout Information
+              </a>
+            </div>
+          </section>
+        </aside>
+
+        <!-- Content -->
+        <section class="space-y-5 min-w-0">
+          <!-- Heading -->
+          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">Settings</h1>
+              <p class="mt-2 text-sm sm:text-base soft">
+                Update your creator profile and payout details.
+              </p>
+            </div>
+
+          </div>
+
+          <!-- Personal Information -->
+          <section id="personal-information" class="panel rounded-[28px] p-5 sm:p-6">
+            <div>
+              <h2 class="text-lg sm:text-xl font-semibold">Personal Information</h2>
+              <p class="mt-2 text-sm soft">
+                Basic creator information used for your profile and account.
+              </p>
+            </div>
+
+            <div class="mt-6 grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium mb-2">Legal Name</label>
+                <input
+                  type="text"
+                  value="Nadia Alim"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your legal name"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-2">Stage Name</label>
+                <input
+                  type="text"
+                  value="Nadia"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your stage name"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-2">Country</label>
+                <input
+                  type="text"
+                  value="Morocco"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your country"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-2">Email</label>
+                <input
+                  type="email"
+                  value="nadia@example.com"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your email"
+                />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-sm font-medium mb-2">Social Link</label>
+                <input
+                  type="url"
+                  value="https://instagram.com/nadia"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Paste your social link"
+                />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-sm font-medium mb-2">About</label>
+                <textarea
+                  rows="5"
+                  class="field w-full rounded-2xl px-4 py-3 text-sm resize-none"
+                  placeholder="Write a short description about yourself"
+                >A creator sharing premium posts, personal updates, and exclusive content.</textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- Payout Information -->
+          <section id="payout-information" class="panel rounded-[28px] p-5 sm:p-6">
+            <div>
+              <h2 class="text-lg sm:text-xl font-semibold">Payout Information</h2>
+              <p class="mt-2 text-sm soft">
+                Add the crypto wallet address where your payouts should be sent.
+              </p>
+            </div>
+
+            <div class="mt-6 space-y-4">
+              <div>
+                <label class="block text-sm font-medium mb-2">Crypto Wallet Address</label>
+                <input
+                  type="text"
+                  value="0x84fA4fA2B9e1B7cB31D32A0E0f72fA31D95C11F2"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your wallet address"
+                />
+              </div>
+
+              <div class="rounded-2xl panel-2 p-4">
+                <div class="text-sm font-medium">Important</div>
+                <p class="mt-2 text-sm soft leading-7">
+                  Please make sure your wallet address is correct before saving. Payouts sent to the wrong address may not be recoverable.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Bottom actions -->
+          <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+            <button class="h-12 px-5 rounded-xl btn-soft text-sm font-medium">
+              Cancel
+            </button>
+            <button class="h-12 px-5 rounded-xl btn-gold text-sm font-semibold">
+              Save Changes
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mobile bottom nav -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t line bg-[rgba(25,23,29,.94)] backdrop-blur-xl">
+      <div class="grid grid-cols-3 gap-2 px-3 py-3">
+        <a href="/dashboard" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Dashboard
+        </a>
+        <a href="/payouts" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Payouts
+        </a>
+        <a href="/settings" aria-current="page" class="h-12 rounded-2xl flex items-center justify-center btn-soft border line-strong gold text-sm font-medium">
+          Settings
+        </a>
+      </div>
+    </nav>
+  </div>
+</body>
+</html>
