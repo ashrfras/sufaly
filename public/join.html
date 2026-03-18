@@ -10,6 +10,61 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/css/site.css" />
+  <style>
+    .processing-overlay{
+      position:fixed;
+      inset:0;
+      z-index:80;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      background:rgba(25,23,29,.82);
+      backdrop-filter:blur(16px);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .22s ease;
+    }
+
+    .processing-overlay-visible{
+      opacity:1;
+      pointer-events:auto;
+    }
+
+    .processing-card{
+      width:min(100%, 460px);
+      text-align:center;
+      border-radius:28px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .processing-card::before{
+      content:"";
+      position:absolute;
+      inset:auto -40px -70px auto;
+      width:180px;
+      height:180px;
+      border-radius:999px;
+      background:radial-gradient(circle, rgba(196,144,73,.18), transparent 68%);
+      pointer-events:none;
+    }
+
+    .processing-spinner{
+      width:64px;
+      height:64px;
+      border-radius:999px;
+      border:3px solid rgba(196,144,73,.18);
+      border-top-color:var(--gold);
+      animation:processing-spin .9s linear infinite;
+    }
+
+    @keyframes processing-spin{
+      to{
+        transform:rotate(360deg);
+      }
+    }
+  </style>
 </head>
 <body>
   <header class="sticky top-0 z-50 border-b border-[color:var(--gold-soft)] bg-[rgba(25,23,29,.86)] backdrop-blur-xl">
@@ -43,44 +98,56 @@
         </div>
 
         <div class="mt-10 grid lg:grid-cols-[1.2fr_.8fr] gap-6 lg:gap-8 items-start">
-          <form class="rounded-[24px] surface p-6 sm:p-7 space-y-5" action="#" method="post">
+          <form id="join-form" class="rounded-[24px] surface p-6 sm:p-7 space-y-5" action="#" method="post">
             <div class="grid sm:grid-cols-2 gap-5">
               <div class="form-field">
-                <label for="full-name">Full Name</label>
-                <input id="full-name" class="form-input" type="text" name="full_name" placeholder="Your full name" required />
+                <label for="full-legal-name">Full Legal Name</label>
+                <input id="full-legal-name" class="form-input" type="text" name="full_legal_name" placeholder="Your full legal name" required />
               </div>
+              <div class="form-field">
+                <label for="stage-name">Stage Name</label>
+                <input id="stage-name" class="form-input" type="text" name="stage_name" placeholder="Your stage name" required />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-5">
               <div class="form-field">
                 <label for="email">Email</label>
                 <input id="email" class="form-input" type="email" name="email" placeholder="name@email.com" required />
               </div>
+              <div class="form-field">
+                <label for="country">Country</label>
+                <input id="country" class="form-input" type="text" name="country" placeholder="Your country" required />
+              </div>
             </div>
 
             <div class="grid sm:grid-cols-2 gap-5">
               <div class="form-field">
-                <label for="country">Country</label>
-                <input id="country" class="form-input" type="text" name="country" placeholder="Your country" />
+                <label for="date-of-birth">Date of Birth</label>
+                <input id="date-of-birth" class="form-input" type="date" name="date_of_birth" required />
               </div>
               <div class="form-field">
-                <label for="category">Content Category</label>
-                <select id="category" class="form-select" name="category">
-                  <option>Fashion & Lifestyle</option>
-                  <option>Fitness</option>
-                  <option>Beauty</option>
-                  <option>Entertainment</option>
-                  <option>Other</option>
-                </select>
+                <label for="shoe-size">Shoe Size</label>
+                <input id="shoe-size" class="form-input" type="number" name="shoe_size" min="20" step="0.5" placeholder="38" required />
               </div>
             </div>
 
             <div class="form-field">
-              <label for="links">Public Social Links</label>
-              <input id="links" class="form-input" type="text" name="links" placeholder="Instagram / TikTok / YouTube" />
+              <label for="social-link">Social Link (optional)</label>
+              <input id="social-link" class="form-input" type="url" name="social_link" placeholder="https://instagram.com/yourname" />
             </div>
 
             <div class="form-field">
-              <label for="about">Tell Us About Your Creator Plan</label>
-              <textarea id="about" class="form-textarea" name="about" placeholder="What type of paid content will you share? How do you plan to engage followers?"></textarea>
+              <label for="about">About</label>
+              <textarea id="about" class="form-textarea" name="about" placeholder="Tell us about yourself and your content." required></textarea>
             </div>
+
+            <label class="flex items-start gap-3 rounded-[18px] border border-[color:var(--gold-soft)] bg-[rgba(255,255,255,.02)] px-4 py-3 text-sm text-[color:var(--text-secondary)]">
+              <input id="age-confirmation" class="mt-1 h-4 w-4 accent-[var(--gold)]" type="checkbox" name="age_confirmation" required />
+              <span>By proceeding, I confirm that I am at least 18 years old.</span>
+            </label>
+
+            <p id="join-form-message" class="hidden text-sm text-red-300" aria-live="polite"></p>
 
             <div class="flex flex-col sm:flex-row gap-4 pt-1">
               <button class="inline-flex items-center justify-center px-6 py-3.5 text-sm sm:text-base font-semibold btn-primary" type="submit">Submit Application</button>
@@ -158,5 +225,247 @@
       </div>
     </div>
   </footer>
+
+  <div id="processing-overlay" class="processing-overlay" aria-hidden="true">
+    <div class="processing-card surface p-8 sm:p-9">
+      <div class="mx-auto processing-spinner" aria-hidden="true"></div>
+      <div class="mt-6 inline-flex items-center gap-2 px-3 py-1.5 rounded-full pill text-xs tracking-[0.14em] uppercase">
+        <span class="w-1.5 h-1.5 rounded-full bg-[color:var(--gold)]"></span>
+        Secure Submission
+      </div>
+      <h2 id="processing-title" class="mt-6 text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">Processing submission</h2>
+      <p id="processing-copy" class="mt-4 text-sm sm:text-base leading-8 text-[color:var(--text-secondary)]">
+        Please wait while we validate your information and record your application securely.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const joinForm = document.getElementById("join-form");
+    const dateOfBirthInput = document.getElementById("date-of-birth");
+    const ageConfirmationInput = document.getElementById("age-confirmation");
+    const joinFormMessage = document.getElementById("join-form-message");
+    const submitButton = joinForm.querySelector('button[type="submit"]');
+    const submitButtonLabel = submitButton.textContent;
+    const processingOverlay = document.getElementById("processing-overlay");
+    const processingTitle = document.getElementById("processing-title");
+    const processingCopy = document.getElementById("processing-copy");
+    const minimumProcessingDuration = 3000;
+    const successTransitionDuration = 2200;
+
+    function formatDateForInput(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return year + "-" + month + "-" + day;
+    }
+
+    function calculateAge(dateString) {
+      const parts = dateString.split("-").map(Number);
+
+      if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return null;
+      }
+
+      const [year, month, day] = parts;
+      const today = new Date();
+      let age = today.getFullYear() - year;
+      const hasHadBirthday =
+        today.getMonth() + 1 > month ||
+        (today.getMonth() + 1 === month && today.getDate() >= day);
+
+      if (!hasHadBirthday) {
+        age -= 1;
+      }
+
+      return age;
+    }
+
+    function setMessage(message, tone) {
+      joinFormMessage.textContent = message;
+      joinFormMessage.classList.toggle("hidden", !message);
+
+      if (!message) {
+        joinFormMessage.style.color = "";
+        return;
+      }
+
+      if (tone === "success") {
+        joinFormMessage.style.color = "#86efac";
+        return;
+      }
+
+      if (tone === "info") {
+        joinFormMessage.style.color = "var(--text-secondary)";
+        return;
+      }
+
+      joinFormMessage.style.color = "#fca5a5";
+    }
+
+    function setSubmitting(isSubmitting) {
+      submitButton.disabled = isSubmitting;
+      submitButton.textContent = isSubmitting ? "Submitting..." : submitButtonLabel;
+      submitButton.style.opacity = isSubmitting ? "0.7" : "";
+      submitButton.style.cursor = isSubmitting ? "not-allowed" : "";
+    }
+
+    function setProcessingOverlay(isVisible, options) {
+      processingOverlay.classList.toggle("processing-overlay-visible", isVisible);
+      processingOverlay.setAttribute("aria-hidden", isVisible ? "false" : "true");
+      document.body.style.overflow = isVisible ? "hidden" : "";
+
+      if (options && options.title) {
+        processingTitle.textContent = options.title;
+      }
+
+      if (options && options.copy) {
+        processingCopy.textContent = options.copy;
+      }
+    }
+
+    function buildPayload() {
+      const formData = new FormData(joinForm);
+
+      return {
+        full_legal_name: formData.get("full_legal_name"),
+        stage_name: formData.get("stage_name"),
+        email: formData.get("email"),
+        country: formData.get("country"),
+        date_of_birth: formData.get("date_of_birth"),
+        shoe_size: formData.get("shoe_size"),
+        social_link: formData.get("social_link"),
+        about: formData.get("about"),
+        age_confirmation: ageConfirmationInput.checked
+      };
+    }
+
+    function delay(ms) {
+      return new Promise((resolve) => {
+        window.setTimeout(resolve, ms);
+      });
+    }
+
+    function validateAge() {
+      if (!dateOfBirthInput.value) {
+        dateOfBirthInput.setCustomValidity("Please enter your date of birth.");
+        return false;
+      }
+
+      const age = calculateAge(dateOfBirthInput.value);
+
+      if (age === null || age < 18) {
+        dateOfBirthInput.setCustomValidity("You must be at least 18 years old to apply.");
+        return false;
+      }
+
+      dateOfBirthInput.setCustomValidity("");
+      return true;
+    }
+
+    function validateConfirmation() {
+      if (!ageConfirmationInput.checked) {
+        ageConfirmationInput.setCustomValidity("Please confirm that you are at least 18 years old.");
+        return false;
+      }
+
+      ageConfirmationInput.setCustomValidity("");
+      return true;
+    }
+
+    const latestEligibleDate = new Date();
+    latestEligibleDate.setFullYear(latestEligibleDate.getFullYear() - 18);
+    dateOfBirthInput.max = formatDateForInput(latestEligibleDate);
+
+    dateOfBirthInput.addEventListener("input", () => {
+      validateAge();
+      if (joinFormMessage.textContent) {
+        setMessage("");
+      }
+    });
+
+    ageConfirmationInput.addEventListener("change", () => {
+      validateConfirmation();
+      if (joinFormMessage.textContent) {
+        setMessage("");
+      }
+    });
+
+    joinForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (!joinForm.reportValidity()) {
+        return;
+      }
+
+      const isAgeValid = validateAge();
+      const isConfirmationValid = validateConfirmation();
+
+      if (!isAgeValid) {
+        setMessage("Applicants must be at least 18 years old.");
+        dateOfBirthInput.reportValidity();
+        return;
+      }
+
+      if (!isConfirmationValid) {
+        setMessage("Please confirm that you are at least 18 years old before continuing.");
+        ageConfirmationInput.reportValidity();
+        return;
+      }
+
+      setSubmitting(true);
+      setMessage("");
+      setProcessingOverlay(true, {
+        title: "Processing submission",
+        copy: "Please wait while we validate your information and record your application securely."
+      });
+
+      let keepSubmittingState = false;
+      const processingStartedAt = Date.now();
+
+      try {
+        const response = await fetch("/api/join", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(buildPayload())
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to submit your application right now.");
+        }
+
+        joinForm.reset();
+        dateOfBirthInput.max = formatDateForInput(latestEligibleDate);
+        dateOfBirthInput.setCustomValidity("");
+        ageConfirmationInput.setCustomValidity("");
+        const elapsed = Date.now() - processingStartedAt;
+        const remainingProcessingTime = Math.max(0, minimumProcessingDuration - elapsed);
+
+        if (remainingProcessingTime > 0) {
+          await delay(remainingProcessingTime);
+        }
+
+        setProcessingOverlay(true, {
+          title: "Application received",
+          copy: "Your submission has been recorded successfully. Redirecting you to the confirmation page."
+        });
+        keepSubmittingState = true;
+        await delay(successTransitionDuration);
+        window.location.assign("/success");
+        return;
+      } catch (error) {
+        setProcessingOverlay(false);
+        setMessage(error.message || "Unable to submit your application right now.");
+      } finally {
+        if (!keepSubmittingState) {
+          setSubmitting(false);
+        }
+      }
+    });
+  </script>
 </body>
 </html>
