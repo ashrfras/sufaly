@@ -24,21 +24,50 @@
           "functionId": "submitJoinApplication",
           "region": "us-central1"
         }
+      },
+      {
+        "source": "/api/auth/login",
+        "function": {
+          "functionId": "loginModel",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/auth/session",
+        "function": {
+          "functionId": "getModelSession",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/auth/logout",
+        "function": {
+          "functionId": "logoutModel",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/model/me",
+        "function": {
+          "functionId": "getCurrentModel",
+          "region": "us-central1"
+        }
       }
     ]
   },
   "emulators": {
     "hosting": {
-      "port": 5000
+      "host": "0.0.0.0",
+      "port": 5002
     },
     "functions": {
+      "host": "0.0.0.0",
       "port": 5001
     },
-    "firestore": {
-      "port": 8080
-    },
     "ui": {
-      "enabled": true
+      "enabled": true,
+      "host": "0.0.0.0",
+      "port": 4000
     }
   }
 }

@@ -1,6 +1,5 @@
-const {FieldValue} = require("firebase-admin/firestore");
-const {onRequest} = require("firebase-functions/v2/https");
-const {db} = require("./firebase");
+const functions = require("firebase-functions/v1");
+const {getDb, getFirestoreLib} = require("./firebase");
 const {
   calculateAgeFromDate,
   sanitizeMultiline,
@@ -77,7 +76,7 @@ function parsePayload(req) {
   };
 }
 
-const submitJoinApplication = onRequest({region: "us-central1"}, async (req, res) => {
+const submitJoinApplication = functions.region("us-central1").https.onRequest(async (req, res) => {
   if (req.method === "OPTIONS") {
     sendJson(res, 204);
     return;
@@ -103,7 +102,8 @@ const submitJoinApplication = onRequest({region: "us-central1"}, async (req, res
   }
 
   try {
-    const documentReference = await db.collection(COLLECTION_NAME).add({
+    const {FieldValue} = getFirestoreLib();
+    const documentReference = await getDb().collection(COLLECTION_NAME).add({
       ...application,
       is_approved: false,
       created_at: FieldValue.serverTimestamp()

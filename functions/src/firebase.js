@@ -1,13 +1,45 @@
-const admin = require("firebase-admin");
-const {getFirestore} = require("firebase-admin/firestore");
+let dbInstance;
+let adminLib;
+let firestoreLib;
 
-if (!admin.apps.length) {
-  admin.initializeApp();
+function getAdminLib() {
+  if (!adminLib) {
+    adminLib = require("firebase-admin");
+  }
+
+  return adminLib;
 }
 
-const db = getFirestore();
+function getFirestoreLib() {
+  if (!firestoreLib) {
+    firestoreLib = require("firebase-admin/firestore");
+  }
+
+  return firestoreLib;
+}
+
+function getAdminApp() {
+  const admin = getAdminLib();
+
+  if (!admin.apps.length) {
+    admin.initializeApp();
+  }
+
+  return admin.app();
+}
+
+function getDb() {
+  if (!dbInstance) {
+    const {getFirestore} = getFirestoreLib();
+    dbInstance = getFirestore(getAdminApp());
+  }
+
+  return dbInstance;
+}
 
 module.exports = {
-  admin,
-  db
+  getAdminLib,
+  getAdminApp,
+  getDb,
+  getFirestoreLib
 };

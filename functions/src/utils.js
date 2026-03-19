@@ -1,7 +1,7 @@
 function sendJson(res, statusCode, body) {
   res.set("Access-Control-Allow-Origin", "*");
   res.set("Access-Control-Allow-Headers", "Content-Type");
-  res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
 
   if (statusCode === 204) {
     res.status(statusCode).send("");

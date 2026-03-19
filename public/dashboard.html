@@ -185,7 +185,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen" data-app-page="dashboard">
   <div class="min-h-screen pb-24 md:pb-8 lg:pb-0">
     <!-- Top bar -->
     <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
@@ -201,11 +201,14 @@
             </div>
           </div>
 
-          <nav class="hidden md:flex items-center gap-2">
-            <a href="/dashboard" aria-current="page" class="px-4 py-2 rounded-xl btn-soft border line-strong gold text-sm font-medium">Dashboard</a>
-            <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
-            <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
-          </nav>
+          <div class="flex items-center gap-2">
+            <nav class="hidden md:flex items-center gap-2">
+              <a href="/dashboard" aria-current="page" class="px-4 py-2 rounded-xl btn-soft border line-strong gold text-sm font-medium">Dashboard</a>
+              <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
+              <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
+            </nav>
+            <button type="button" data-logout class="md:hidden px-4 py-2 rounded-xl btn-soft text-sm font-medium">Logout</button>
+          </div>
         </div>
       </div>
     </header>
@@ -216,17 +219,15 @@
         <aside class="space-y-5 dashboard-sidebar">
           <section class="panel rounded-[26px] p-5">
             <div class="flex items-center gap-4">
-              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0">
-                NA
-              </div>
+              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials">S</div>
               <div class="min-w-0">
-                <div class="text-lg font-semibold">Nadia Alim</div>
-                <div class="mt-1 text-sm muted">@nadia</div>
+                <div class="text-lg font-semibold" data-model-text="full_legal_name">Creator</div>
+                <div class="mt-1 text-sm muted" data-model-text="handle">@creator</div>
               </div>
             </div>
 
-            <p class="mt-4 text-sm leading-7 soft">
-              Manage your posts, track performance, and publish new content in seconds.
+            <p class="mt-4 text-sm leading-7 soft" data-model-text="about" data-model-fallback="No bio added yet.">
+              No bio added yet.
             </p>
 
             <div class="mt-5 grid grid-cols-2 gap-3">
@@ -263,9 +264,7 @@
           <!-- Facebook-like composer -->
           <section id="composer" class="panel rounded-[28px] p-4 sm:p-5 composer-shell composer-collapsed mobile-composer">
             <div class="flex items-start gap-3">
-              <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-                NA
-              </div>
+              <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
 
               <div class="flex-1 min-w-0">
                 <label for="post-text" class="sr-only">Share something</label>
@@ -330,11 +329,9 @@
               <div class="p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-                      NA
-                    </div>
+                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
                     <div class="min-w-0">
-                      <div class="font-semibold">Nadia Alim</div>
+                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
                       <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Photo Post • 2 days ago</div>
                     </div>
                   </div>
@@ -368,11 +365,9 @@
               <div class="p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-                      NA
-                    </div>
+                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
                     <div class="min-w-0">
-                      <div class="font-semibold">Nadia Alim</div>
+                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
                       <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Video Post • 5 days ago</div>
                     </div>
                   </div>
@@ -411,11 +406,9 @@
               <div class="p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-                      NA
-                    </div>
+                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
                     <div class="min-w-0">
-                      <div class="font-semibold">Nadia Alim</div>
+                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
                       <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Carousel • 1 week ago</div>
                     </div>
                   </div>
@@ -696,19 +689,27 @@
     function createLocalPost() {
       const config = uploadConfigs[currentUploadType];
       const article = document.createElement("article");
+      const activeModel = window.__SUFALY_MODEL__ || {};
       article.className = "panel rounded-[28px] overflow-hidden";
 
       const safeText = escapeHtml(postText.value.trim());
       const mediaMarkup = buildMediaMarkup(currentUploadType, selectedFiles);
       const postLabel = selectedFiles.length ? config.postLabel : "Text Post";
+      const displayName = escapeHtml(
+        activeModel.full_legal_name ||
+        activeModel.stage_name ||
+        activeModel.email ||
+        "Creator"
+      );
+      const initials = escapeHtml(activeModel.initials || "S");
 
       article.innerHTML = [
         '<div class="p-4 sm:p-5">',
         '<div class="flex items-start justify-between gap-3">',
         '<div class="flex items-start gap-3 min-w-0">',
-        '<div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">NA</div>',
+        '<div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">' + initials + "</div>",
         '<div class="min-w-0">',
-        '<div class="font-semibold">Nadia Alim</div>',
+        '<div class="font-semibold">' + displayName + "</div>",
         '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' + postLabel + " • Just now</div>",
         "</div>",
         "</div>",
@@ -799,5 +800,6 @@
     setUploadType("photo");
     setComposerExpanded(false);
   </script>
+  <script src="/js/model-app.js"></script>
 </body>
 </html>

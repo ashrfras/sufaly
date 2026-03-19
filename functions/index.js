@@ -1,3 +1,9 @@
 const {submitJoinApplication} = require("./src/submitJoinApplication");
+const {getModelSession, loginModel, logoutModel} = require("./src/authRoutes");
+const {getCurrentModel} = require("./src/modelRoutes");
 
 exports.submitJoinApplication = submitJoinApplication;
+exports.loginModel = loginModel;
+exports.getModelSession = getModelSession;
+exports.logoutModel = logoutModel;
+exports.getCurrentModel = getCurrentModel;

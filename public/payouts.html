@@ -110,7 +110,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen" data-app-page="payouts">
   <div class="min-h-screen pb-24 md:pb-8">
     <!-- Top bar -->
     <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
@@ -126,11 +126,14 @@
             </div>
           </div>
 
-          <nav class="hidden md:flex items-center gap-2">
-            <a href="/dashboard" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Dashboard</a>
-            <a href="/payouts" aria-current="page" class="px-4 py-2 rounded-xl btn-soft border line-strong gold text-sm font-medium">Payouts</a>
-            <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
-          </nav>
+          <div class="flex items-center gap-2">
+            <nav class="hidden md:flex items-center gap-2">
+              <a href="/dashboard" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Dashboard</a>
+              <a href="/payouts" aria-current="page" class="px-4 py-2 rounded-xl btn-soft border line-strong gold text-sm font-medium">Payouts</a>
+              <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
+            </nav>
+            <button type="button" data-logout class="md:hidden px-4 py-2 rounded-xl btn-soft text-sm font-medium">Logout</button>
+          </div>
         </div>
       </div>
     </header>
@@ -141,17 +144,15 @@
         <aside class="space-y-5 payouts-sidebar">
           <section class="hidden lg:block panel rounded-[26px] p-5">
             <div class="flex items-center gap-4">
-              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0">
-                NA
-              </div>
+              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials">S</div>
               <div class="min-w-0">
-                <div class="text-lg font-semibold">Nadia Alim</div>
-                <div class="mt-1 text-sm muted">@nadia</div>
+                <div class="text-lg font-semibold" data-model-text="full_legal_name">Creator</div>
+                <div class="mt-1 text-sm muted" data-model-text="handle">@creator</div>
               </div>
             </div>
 
-            <p class="mt-4 text-sm leading-7 soft">
-              Request payouts and review your previous payout history in one simple place.
+            <p class="mt-4 text-sm leading-7 soft" data-model-text="about" data-model-fallback="No bio added yet.">
+              No bio added yet.
             </p>
           </section>
 
@@ -300,5 +301,6 @@
       </div>
     </nav>
   </div>
+  <script src="/js/model-app.js"></script>
 </body>
 </html>
