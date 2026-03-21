@@ -46,6 +46,12 @@
   const publishButton = document.getElementById("publish-post");
   const publishStatus = document.getElementById("publish-status");
   const feedList = document.getElementById("feed-list");
+  const feedStatus = document.getElementById("feed-status");
+  const feedEmptyState = document.getElementById("feed-empty");
+  const loadMoreButton = document.getElementById("load-more-posts");
+  const feedLightbox = document.getElementById("feed-lightbox");
+  const feedLightboxClose = document.getElementById("feed-lightbox-close");
+  const feedLightboxImage = document.getElementById("feed-lightbox-image");
 
   if (
     !composerTrigger ||
@@ -62,16 +68,30 @@
     !mediaPreview ||
     !clearFilesButton ||
     !publishButton ||
-    !publishStatus
+    !publishStatus ||
+    !feedList ||
+    !feedStatus ||
+    !feedEmptyState ||
+    !loadMoreButton ||
+    !feedLightbox ||
+    !feedLightboxClose ||
+    !feedLightboxImage
   ) {
     return;
   }
 
+  const POSTS_PAGE_SIZE = 6;
   const publishButtonDefaultText = publishButton.textContent.trim();
+  const loadMoreButtonDefaultText = loadMoreButton.textContent.trim();
   let currentUploadType = "photo";
   let selectedFiles = [];
   let previewUrls = [];
   let isSubmitting = false;
+  let isFeedLoading = false;
+  let hasLoadedFeed = false;
+  let hasFeedError = false;
+  let hasMorePosts = false;
+  let nextPostsCursor = "";
   let lastFocusedElement = null;
 
   function getLoginUrl() {
@@ -145,6 +165,39 @@
     }
 
     publishStatus.classList.add("muted");
+  }
+
+  function setFeedStatus(message, tone) {
+    feedStatus.textContent = message || "";
+    feedStatus.classList.remove("hidden", "text-red-300", "gold", "muted");
+
+    if (!message) {
+      feedStatus.classList.add("hidden");
+      return;
+    }
+
+    if (tone === "error") {
+      feedStatus.classList.add("text-red-300");
+      return;
+    }
+
+    if (tone === "success") {
+      feedStatus.classList.add("gold");
+      return;
+    }
+
+    feedStatus.classList.add("muted");
+  }
+
+  function syncFeedUi() {
+    const hasPosts = feedList.children.length > 0;
+    const showEmptyState = hasLoadedFeed && !isFeedLoading && !hasFeedError && !hasPosts;
+    const showLoadMoreButton = hasPosts && hasMorePosts;
+
+    feedEmptyState.classList.toggle("hidden", !showEmptyState);
+    loadMoreButton.classList.toggle("hidden", !showLoadMoreButton);
+    loadMoreButton.disabled = isFeedLoading;
+    loadMoreButton.textContent = isFeedLoading ? "Loading..." : loadMoreButtonDefaultText;
   }
 
   function revokePreviewUrls() {
@@ -306,8 +359,126 @@
     };
   }
 
+  function formatRelativeTime(value) {
+    if (!value) {
+      return "";
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "";
+    }
+
+    const diffMs = date.getTime() - Date.now();
+    const absDiffMs = Math.abs(diffMs);
+    const minuteMs = 60 * 1000;
+    const hourMs = 60 * minuteMs;
+    const dayMs = 24 * hourMs;
+    const weekMs = 7 * dayMs;
+
+    if (absDiffMs < minuteMs) {
+      return "Just now";
+    }
+
+    if (absDiffMs < hourMs) {
+      const minutes = Math.round(diffMs / minuteMs);
+      return Math.abs(minutes) === 1 ? "1 minute ago" : Math.abs(minutes) + " minutes ago";
+    }
+
+    if (absDiffMs < dayMs) {
+      const hours = Math.round(diffMs / hourMs);
+      return Math.abs(hours) === 1 ? "1 hour ago" : Math.abs(hours) + " hours ago";
+    }
+
+    if (absDiffMs < weekMs) {
+      const days = Math.round(diffMs / dayMs);
+      return Math.abs(days) === 1 ? "1 day ago" : Math.abs(days) + " days ago";
+    }
+
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric"
+    });
+  }
+
+  function getPostTimeLabel(post) {
+    return (
+      formatRelativeTime(post && (post.submitted_at || post.created_at || post.updated_at)) ||
+      "Recently"
+    );
+  }
+
+  function getReviewStatusConfig(post) {
+    const reviewStatus = typeof post.review_status === "string" ? post.review_status.toLowerCase() : "";
+
+    if (post.is_approved || reviewStatus === "approved") {
+      return {
+        label: "Approved",
+        badgeClassName: "text-emerald-300",
+        chipClassName: "text-emerald-300",
+        summary: "Visible on your feed"
+      };
+    }
+
+    if (
+      reviewStatus === "rejected" ||
+      reviewStatus === "changes_requested" ||
+      reviewStatus === "needs_changes"
+    ) {
+      return {
+        label: "Changes requested",
+        badgeClassName: "text-red-300",
+        chipClassName: "text-red-300",
+        summary: "Review returned"
+      };
+    }
+
+    return {
+      label: "Pending review",
+      badgeClassName: "gold",
+      chipClassName: "gold",
+      summary: "Awaiting approval"
+    };
+  }
+
+  function isFeedLightboxOpen() {
+    return feedLightbox.dataset.open === "true";
+  }
+
+  function openFeedLightbox(src, alt) {
+    if (!src) {
+      return;
+    }
+
+    feedLightboxImage.src = src;
+    feedLightboxImage.alt = alt || "Post image";
+    feedLightbox.dataset.open = "true";
+    feedLightbox.setAttribute("aria-hidden", "false");
+    document.body.classList.add("feed-lightbox-open");
+    feedLightboxClose.focus();
+  }
+
+  function closeFeedLightbox() {
+    if (!isFeedLightboxOpen()) {
+      return;
+    }
+
+    feedLightbox.dataset.open = "false";
+    feedLightbox.setAttribute("aria-hidden", "true");
+    feedLightboxImage.removeAttribute("src");
+    feedLightboxImage.alt = "";
+    document.body.classList.remove("feed-lightbox-open");
+  }
+
   function buildPostMediaMarkup(post) {
-    if (!post || !Array.isArray(post.media) || !post.media.length) {
+    const mediaItems =
+      post && Array.isArray(post.media) ?
+        post.media.filter((item) => item && typeof item.download_url === "string" && item.download_url) :
+        [];
+
+    if (!mediaItems.length) {
       return "";
     }
 
@@ -315,7 +486,7 @@
       return [
         '<div class="mt-4 overflow-hidden rounded-[22px] border line">',
         '<video src="' +
-          escapeHtml(post.media[0].download_url) +
+          escapeHtml(mediaItems[0].download_url) +
           '" class="w-full aspect-[16/11] object-cover block" controls preload="metadata"></video>',
         "</div>"
       ].join("");
@@ -324,14 +495,16 @@
     if (post.post_type === "carousel") {
       return (
         '<div class="mt-4 flex gap-3 overflow-x-auto hide-scrollbar">' +
-        post.media
+        mediaItems
           .map((item, index) => {
             return (
               '<img src="' +
               escapeHtml(item.download_url) +
               '" alt="Carousel item ' +
               (index + 1) +
-              '" class="w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0" />'
+              '" data-feed-image="true" data-image-src="' +
+              escapeHtml(item.download_url) +
+              '" class="feed-image-trigger w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0" />'
             );
           })
           .join("") +
@@ -342,21 +515,24 @@
     return [
       '<div class="mt-4 overflow-hidden rounded-[22px] border line">',
       '<img src="' +
-        escapeHtml(post.media[0].download_url) +
-        '" alt="Post image" class="w-full aspect-[16/11] object-cover block" />',
+        escapeHtml(mediaItems[0].download_url) +
+        '" alt="Post image" data-feed-image="true" data-image-src="' +
+        escapeHtml(mediaItems[0].download_url) +
+        '" class="feed-image-trigger w-full aspect-[16/11] object-cover block" />',
       "</div>"
     ].join("");
   }
 
-  function createPendingReviewPost(post) {
-    if (!feedList || !post) {
+  function createPostElement(post) {
+    if (!post) {
       return null;
     }
 
     const article = document.createElement("article");
-    const postConfig = uploadConfigs[post.post_type] || {postLabel: "Post"};
+    const postStatus = getReviewStatusConfig(post);
     const displayModel = getDisplayModel(post.model);
     const safeCaption = escapeHtml(post.caption || "");
+    const mediaCount = Number.isFinite(post.media_count) ? post.media_count : Array.isArray(post.media) ? post.media.length : 0;
 
     article.className = "panel rounded-[28px] overflow-hidden";
     article.innerHTML = [
@@ -368,28 +544,43 @@
         "</div>",
       '<div class="min-w-0">',
       '<div class="font-semibold">' + escapeHtml(displayModel.fullName) + "</div>",
-      '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' +
-        escapeHtml(postConfig.postLabel) +
-        " • Just submitted</div>",
+      '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' + escapeHtml(getPostTimeLabel(post)) + "</div>",
       "</div>",
       "</div>",
-      '<span class="px-3 py-2 rounded-xl btn-soft text-sm gold">Pending review</span>',
+      '<span class="px-3 py-2 rounded-xl btn-soft text-sm ' + postStatus.badgeClassName + '">' +
+        escapeHtml(postStatus.label) +
+        "</span>",
       "</div>",
       safeCaption ? '<p class="mt-4 text-sm sm:text-[15px] leading-7 soft">' + safeCaption + "</p>" : "",
       buildPostMediaMarkup(post),
       '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
-      '<span class="px-3 py-2 rounded-full metric gold">Awaiting approval</span>',
-      '<span class="px-3 py-2 rounded-full metric">' +
-        post.media_count +
-        " media item" +
-        (post.media_count > 1 ? "s" : "") +
+      '<span class="px-3 py-2 rounded-full metric ' + postStatus.chipClassName + '">' +
+        escapeHtml(postStatus.summary) +
         "</span>",
-      '<span class="px-3 py-2 rounded-full metric">Saved to Cloud Storage</span>',
+      '<span class="px-3 py-2 rounded-full metric">' +
+        mediaCount +
+        " media item" +
+        (mediaCount > 1 ? "s" : "") +
+        "</span>",
       "</div>",
       "</div>"
     ].join("");
 
     return article;
+  }
+
+  function prependPostToFeed(post) {
+    const postElement = createPostElement(post);
+
+    if (!postElement) {
+      return;
+    }
+
+    hasLoadedFeed = true;
+    hasFeedError = false;
+    feedList.prepend(postElement);
+    setFeedStatus("", "muted");
+    syncFeedUi();
   }
 
   async function parseJson(response) {
@@ -475,6 +666,73 @@
     });
   }
 
+  async function fetchPostsPage(cursor) {
+    const params = new URLSearchParams({
+      limit: String(POSTS_PAGE_SIZE)
+    });
+
+    if (cursor) {
+      params.set("cursor", cursor);
+    }
+
+    return apiRequest("/api/posts/list?" + params.toString());
+  }
+
+  async function loadPosts(options) {
+    const shouldAppend = !!(options && options.append);
+
+    if (isFeedLoading) {
+      return;
+    }
+
+    isFeedLoading = true;
+    hasFeedError = false;
+    setFeedStatus(shouldAppend ? "Loading more posts..." : "Loading posts...", "muted");
+    syncFeedUi();
+
+    try {
+      const result = await fetchPostsPage(shouldAppend ? nextPostsCursor : "");
+      const posts = Array.isArray(result.posts) ? result.posts : [];
+      const pagination = result.pagination || {};
+      const fragment = document.createDocumentFragment();
+
+      if (!shouldAppend) {
+        feedList.innerHTML = "";
+      }
+
+      posts.forEach((post) => {
+        const postElement = createPostElement(post);
+
+        if (postElement) {
+          fragment.appendChild(postElement);
+        }
+      });
+
+      feedList.appendChild(fragment);
+      hasLoadedFeed = true;
+      hasFeedError = false;
+      hasMorePosts = pagination.has_more === true;
+      nextPostsCursor = typeof pagination.next_cursor === "string" ? pagination.next_cursor : "";
+      setFeedStatus("", "muted");
+    } catch (error) {
+      if (error && error.status === 401) {
+        document.body.classList.remove("composer-modal-open");
+        window.location.assign(getLoginUrl());
+        return;
+      }
+
+      hasLoadedFeed = true;
+      hasFeedError = true;
+      setFeedStatus(
+        error && error.message ? error.message : "Unable to load posts right now.",
+        "error"
+      );
+    } finally {
+      isFeedLoading = false;
+      syncFeedUi();
+    }
+  }
+
   async function submitPostForReview() {
     const config = uploadConfigs[currentUploadType];
 
@@ -502,14 +760,12 @@
       setStatus("Saving the post and sending it for review...", "muted");
       const result = await finalizePost(prepared);
 
-      const pendingReviewPost = createPendingReviewPost(result.post);
-
       postText.value = "";
       clearSelectedFiles({keepStatus: true});
-
-      if (pendingReviewPost) {
-        feedList.prepend(pendingReviewPost);
-      }
+      prependPostToFeed({
+        ...result.post,
+        created_at: new Date().toISOString()
+      });
 
       setStatus(result.message || "Your post has been sent for review.", "success");
       publishButton.blur();
@@ -590,14 +846,46 @@
     }
   });
 
+  feedLightboxClose.addEventListener("click", () => {
+    closeFeedLightbox();
+  });
+
+  feedLightbox.addEventListener("click", (event) => {
+    if (event.target === feedLightbox) {
+      closeFeedLightbox();
+    }
+  });
+
+  feedList.addEventListener("click", (event) => {
+    const image = event.target.closest("[data-feed-image]");
+
+    if (!image || !feedList.contains(image)) {
+      return;
+    }
+
+    openFeedLightbox(image.dataset.imageSrc || image.getAttribute("src"), image.getAttribute("alt"));
+  });
+
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isFeedLightboxOpen()) {
+      event.preventDefault();
+      closeFeedLightbox();
+      return;
+    }
+
     if (event.key === "Escape" && isComposerModalOpen()) {
       event.preventDefault();
       closeComposerModal();
     }
   });
 
+  loadMoreButton.addEventListener("click", () => {
+    loadPosts({append: true});
+  });
+
   publishButton.addEventListener("click", submitPostForReview);
 
   setUploadType("photo");
+  syncFeedUi();
+  loadPosts();
 })();

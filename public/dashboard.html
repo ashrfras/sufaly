@@ -201,6 +201,67 @@
       justify-content:center;
     }
 
+    .feed-lightbox{
+      position:fixed;
+      inset:0;
+      z-index:100;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1rem;
+      background:rgba(9,8,12,.82);
+      backdrop-filter:blur(16px);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .2s ease;
+    }
+
+    .feed-lightbox[data-open="true"]{
+      opacity:1;
+      pointer-events:auto;
+    }
+
+    .feed-lightbox-open{
+      overflow:hidden;
+    }
+
+    .feed-lightbox-panel{
+      position:relative;
+      width:auto;
+      max-width:min(96vw, 1200px);
+      max-height:90vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .feed-lightbox-image{
+      display:block;
+      max-width:100%;
+      max-height:90vh;
+      border-radius:28px;
+      border:1px solid var(--line);
+      box-shadow:0 28px 80px rgba(0,0,0,.38);
+      background:rgba(255,255,255,.02);
+    }
+
+    .feed-lightbox-close{
+      position:absolute;
+      top:1rem;
+      right:1rem;
+      z-index:1;
+      width:44px;
+      height:44px;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .feed-image-trigger{
+      cursor:zoom-in;
+    }
+
     @media (min-width:1024px){
       .dashboard-sidebar{
         position:sticky;
@@ -403,129 +464,25 @@
             </div>
           </div>
 
-          <div id="feed-list" class="space-y-5">
-            <!-- Feed card 1 -->
-            <article class="panel rounded-[28px] overflow-hidden">
-              <div class="p-4 sm:p-5">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
-                    <div class="min-w-0">
-                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
-                      <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Photo Post • 2 days ago</div>
-                    </div>
-                  </div>
+          <div id="feed-status" class="hidden px-1 text-sm muted" aria-live="polite"></div>
 
-                  <button class="px-3 py-2 rounded-xl btn-soft text-sm">Edit</button>
-                </div>
+          <div id="feed-list" class="space-y-5"></div>
 
-                <p class="mt-4 text-sm sm:text-[15px] leading-7 soft">
-                  A quiet post from this week with a softer mood and clean visual detail.
-                </p>
+          <div id="feed-empty" class="hidden panel rounded-[28px] p-6 sm:p-7 text-center">
+            <div class="text-lg font-semibold">No posts yet</div>
+            <p class="mt-2 text-sm sm:text-[15px] leading-7 soft">
+              Your published and pending submissions will appear here once you start posting.
+            </p>
+          </div>
 
-                <div class="mt-4 overflow-hidden rounded-[22px] border line">
-                  <img
-                    src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1400&q=80"
-                    alt="Post image"
-                    class="w-full aspect-[16/11] object-cover block"
-                  />
-                </div>
-
-                <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                  <span class="px-3 py-2 rounded-full metric">4,382 views</span>
-                  <span class="px-3 py-2 rounded-full metric">381 likes</span>
-                  <span class="px-3 py-2 rounded-full metric">$96 tips</span>
-                  <span class="px-3 py-2 rounded-full metric gold">$214 earnings</span>
-                </div>
-              </div>
-            </article>
-
-            <!-- Feed card 2 -->
-            <article class="panel rounded-[28px] overflow-hidden">
-              <div class="p-4 sm:p-5">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
-                    <div class="min-w-0">
-                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
-                      <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Video Post • 5 days ago</div>
-                    </div>
-                  </div>
-
-                  <button class="px-3 py-2 rounded-xl btn-soft text-sm">Edit</button>
-                </div>
-
-                <p class="mt-4 text-sm sm:text-[15px] leading-7 soft">
-                  A short video update for supporters, made for quick engagement and stronger retention.
-                </p>
-
-                <div class="mt-4 relative overflow-hidden rounded-[22px] border line">
-                  <img
-                    src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1400&q=80"
-                    alt="Video cover"
-                    class="w-full aspect-[16/11] object-cover block"
-                  />
-                  <div class="absolute inset-0 flex items-center justify-center bg-[rgba(0,0,0,.18)]">
-                    <div class="w-16 h-16 rounded-full bg-[rgba(25,23,29,.75)] border line-strong flex items-center justify-center">
-                      <div class="ml-1 w-0 h-0 border-y-[10px] border-y-transparent border-l-[16px] border-l-[color:var(--gold)]"></div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                  <span class="px-3 py-2 rounded-full metric">7,120 views</span>
-                  <span class="px-3 py-2 rounded-full metric">593 likes</span>
-                  <span class="px-3 py-2 rounded-full metric">$172 tips</span>
-                  <span class="px-3 py-2 rounded-full metric gold">$420 earnings</span>
-                </div>
-              </div>
-            </article>
-
-            <!-- Feed card 3 -->
-            <article class="panel rounded-[28px] overflow-hidden">
-              <div class="p-4 sm:p-5">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
-                    <div class="min-w-0">
-                      <div class="font-semibold" data-model-text="full_legal_name">Creator</div>
-                      <div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Carousel • 1 week ago</div>
-                    </div>
-                  </div>
-
-                  <button class="px-3 py-2 rounded-xl btn-soft text-sm">Edit</button>
-                </div>
-
-                <p class="mt-4 text-sm sm:text-[15px] leading-7 soft">
-                  A small carousel with multiple angles from the same set.
-                </p>
-
-                <div class="mt-4 flex gap-3 overflow-x-auto hide-scrollbar">
-                  <img
-                    src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=80"
-                    alt="Carousel 1"
-                    class="w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0"
-                  />
-                  <img
-                    src="https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=900&q=80"
-                    alt="Carousel 2"
-                    class="w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0"
-                  />
-                  <img
-                    src="https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?auto=format&fit=crop&w=900&q=80"
-                    alt="Carousel 3"
-                    class="w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0"
-                  />
-                </div>
-
-                <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-                  <span class="px-3 py-2 rounded-full metric">3,046 views</span>
-                  <span class="px-3 py-2 rounded-full metric">244 likes</span>
-                  <span class="px-3 py-2 rounded-full metric">$58 tips</span>
-                  <span class="px-3 py-2 rounded-full metric gold">$148 earnings</span>
-                </div>
-              </div>
-            </article>
+          <div class="flex justify-center">
+            <button
+              id="load-more-posts"
+              type="button"
+              class="hidden px-5 py-3 rounded-xl btn-soft text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Load more
+            </button>
           </div>
         </section>
       </div>
@@ -545,6 +502,28 @@
         </a>
       </div>
     </nav>
+  </div>
+
+  <div
+    id="feed-lightbox"
+    class="feed-lightbox"
+    data-open="false"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-label="Expanded image"
+  >
+    <div class="feed-lightbox-panel">
+      <button
+        id="feed-lightbox-close"
+        type="button"
+        class="feed-lightbox-close btn-soft text-xl leading-none"
+        aria-label="Close image viewer"
+      >
+        ×
+      </button>
+      <img id="feed-lightbox-image" class="feed-lightbox-image" alt="" />
+    </div>
   </div>
 
   <script src="/js/model-app.js"></script>

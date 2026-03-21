@@ -1,6 +1,7 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "storage": {
     "rules": "storage.rules"
@@ -60,6 +61,13 @@
         "source": "/api/posts/upload-urls",
         "function": {
           "functionId": "preparePostUploads",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/posts/list",
+        "function": {
+          "functionId": "listPosts",
           "region": "us-central1"
         }
       },

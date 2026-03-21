@@ -17,6 +17,8 @@ const MAX_CAPTION_LENGTH = 2000;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
+const DEFAULT_POST_PAGE_SIZE = 6;
+const MAX_POST_PAGE_SIZE = 12;
 const SIGNED_UPLOAD_TTL_MS = 1000 * 60 * 15;
 const DOWNLOAD_URL_BASE = "https://firebasestorage.googleapis.com/v0/b/";
 
@@ -225,6 +227,49 @@ function parseCreatePostPayload(req) {
   };
 }
 
+function normalizePageSize(value) {
+  if (value === undefined || value === null || value === "") {
+    return DEFAULT_POST_PAGE_SIZE;
+  }
+
+  const parsed = Number.parseInt(String(value), 10);
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new HttpError(400, "Page size must be a positive integer.");
+  }
+
+  return Math.min(parsed, MAX_POST_PAGE_SIZE);
+}
+
+function normalizeCursor(value) {
+  if (value === undefined || value === null || value === "") {
+    return "";
+  }
+
+  if (typeof value !== "string") {
+    throw new HttpError(400, "Cursor must be a string.");
+  }
+
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  if (trimmed.length < 6 || trimmed.length > 160) {
+    throw new HttpError(400, "Cursor is invalid.");
+  }
+
+  return trimmed;
+}
+
+function parseListPostsQuery(req) {
+  return {
+    limit: normalizePageSize(req.query && req.query.limit),
+    cursor: normalizeCursor(req.query && req.query.cursor)
+  };
+}
+
 function getFileExtension(fileName, contentType) {
   const normalizedName = typeof fileName === "string" ? fileName.normalize("NFKD") : "";
   const extensionMatch = normalizedName.match(/\.([a-zA-Z0-9]{1,10})$/);
@@ -338,6 +383,52 @@ function buildModelSnapshot(model) {
   };
 }
 
+function toIsoString(timestampValue) {
+  if (!timestampValue || typeof timestampValue.toDate !== "function") {
+    return "";
+  }
+
+  return timestampValue.toDate().toISOString();
+}
+
+function normalizeStoredMediaItem(item, index) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return null;
+  }
+
+  return {
+    index,
+    original_name: typeof item.original_name === "string" ? item.original_name : "",
+    storage_path: typeof item.storage_path === "string" ? item.storage_path : "",
+    bucket: typeof item.bucket === "string" ? item.bucket : "",
+    content_type: typeof item.content_type === "string" ? item.content_type : "",
+    size_bytes: Number.isFinite(item.size_bytes) ? item.size_bytes : 0,
+    download_url: typeof item.download_url === "string" ? item.download_url : ""
+  };
+}
+
+function normalizeStoredPost(documentSnapshot) {
+  const data = documentSnapshot.data() || {};
+  const media = Array.isArray(data.media) ?
+    data.media.map(normalizeStoredMediaItem).filter(Boolean) :
+    [];
+
+  return {
+    id: documentSnapshot.id,
+    model_id: typeof data.model_id === "string" ? data.model_id : "",
+    model: data.model_snapshot && typeof data.model_snapshot === "object" ? data.model_snapshot : null,
+    post_type: typeof data.post_type === "string" ? data.post_type : "",
+    caption: typeof data.caption === "string" ? data.caption : "",
+    media_count: Number.isFinite(data.media_count) ? data.media_count : media.length,
+    media,
+    review_status: typeof data.review_status === "string" ? data.review_status : "",
+    is_approved: data.is_approved === true,
+    created_at: toIsoString(data.created_at),
+    updated_at: toIsoString(data.updated_at),
+    submitted_at: toIsoString(data.submitted_at)
+  };
+}
+
 function sendError(res, req, error) {
   const statusCode = error instanceof HttpError ? error.statusCode : 500;
   const message = error instanceof HttpError ? error.message : "Unexpected server error.";
@@ -403,6 +494,65 @@ const preparePostUploads = functions.region("us-central1").https.onRequest(async
     });
   } catch (error) {
     console.error("Failed to prepare post uploads", error);
+    sendError(res, req, error);
+  }
+});
+
+const listPosts = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "GET") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    const authenticated = await requireModelAuth(req);
+    const {limit, cursor} = parseListPostsQuery(req);
+    const postCollection = getDb().collection(POST_COLLECTION);
+    let query = postCollection
+      .where("model_id", "==", authenticated.model.id)
+      .orderBy("created_at", "desc")
+      .limit(limit + 1);
+
+    if (cursor) {
+      const cursorSnapshot = await postCollection.doc(cursor).get();
+
+      if (!cursorSnapshot.exists) {
+        throw new HttpError(400, "Cursor could not be found.");
+      }
+
+      const cursorData = cursorSnapshot.data() || {};
+
+      if (cursorData.model_id !== authenticated.model.id) {
+        throw new HttpError(403, "Cursor does not belong to the current model.");
+      }
+
+      query = query.startAfter(cursorSnapshot);
+    }
+
+    const snapshot = await query.get();
+    const hasMore = snapshot.docs.length > limit;
+    const pageDocuments = hasMore ? snapshot.docs.slice(0, limit) : snapshot.docs;
+    const posts = pageDocuments.map(normalizeStoredPost);
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      posts,
+      pagination: {
+        limit,
+        has_more: hasMore,
+        next_cursor: hasMore && pageDocuments.length ? pageDocuments[pageDocuments.length - 1].id : ""
+      }
+    });
+  } catch (error) {
+    console.error("Failed to list posts", error);
     sendError(res, req, error);
   }
 });
@@ -505,5 +655,6 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
 
 module.exports = {
   createPost,
+  listPosts,
   preparePostUploads
 };
