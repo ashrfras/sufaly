@@ -67,6 +67,7 @@ node_modules/
 .env
 .env.local
 .env.*.local
+sufaly-firebase-adminsdk-fbsvc-7745d1b52d.json
 
 # dataconnect generated files
 .dataconnect
