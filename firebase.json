@@ -2,6 +2,9 @@
   "firestore": {
     "rules": "firestore.rules"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "functions": [
     {
       "source": "functions",
@@ -50,6 +53,20 @@
         "source": "/api/model/me",
         "function": {
           "functionId": "getCurrentModel",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/posts/upload-urls",
+        "function": {
+          "functionId": "preparePostUploads",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/posts",
+        "function": {
+          "functionId": "createPost",
           "region": "us-central1"
         }
       }

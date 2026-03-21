@@ -1,0 +1,21 @@
+[
+  {
+    "origin": [
+      "http://localhost:5002",
+      "http://127.0.0.1:5002",
+      "https://sufaly.com",
+      "https://www.sufaly.com"
+    ],
+    "method": [
+      "GET",
+      "HEAD",
+      "PUT",
+      "OPTIONS"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "x-goog-resumable"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

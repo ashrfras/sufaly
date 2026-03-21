@@ -135,39 +135,70 @@
       transition:padding .18s ease, border-color .18s ease;
     }
 
-    .composer-collapsed .composer-textarea{
+    .composer-trigger{
+      cursor:pointer;
+      transition:transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+
+    .composer-trigger:hover{
+      transform:translateY(-1px);
+      border-color:var(--line-strong);
+    }
+
+    .composer-trigger-field{
       min-height:52px;
-      max-height:52px;
-      resize:none;
-      overflow:hidden;
       border-radius:999px;
       padding-top:.85rem;
       padding-bottom:.85rem;
+      display:flex;
+      align-items:center;
     }
 
-    .composer-details{
-      transition:max-height .22s ease, opacity .18s ease, margin-top .18s ease;
+    .composer-modal{
+      position:fixed;
+      inset:0;
+      z-index:90;
+      display:flex;
+      align-items:stretch;
+      justify-content:center;
+      padding:0;
+      background:rgba(9,8,12,.72);
+      backdrop-filter:blur(18px);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .2s ease;
+    }
+
+    .composer-modal-open{
       overflow:hidden;
     }
 
-    .composer-collapsed .composer-details{
-      max-height:0;
-      opacity:0;
-      margin-top:0;
-      pointer-events:none;
-    }
-
-    .composer-expanded .composer-details{
-      max-height:48rem;
+    .composer-modal[data-open="true"]{
       opacity:1;
-      margin-top:1rem;
+      pointer-events:auto;
     }
 
-    .mobile-composer{
-      position:sticky;
-      top:84px;
-      z-index:30;
-      box-shadow:0 14px 36px rgba(0,0,0,.18);
+    .composer-modal-panel{
+      width:100%;
+      min-height:100dvh;
+      background:var(--panel);
+      border:none;
+      transform:translateY(18px);
+      transition:transform .22s ease;
+      overflow:auto;
+    }
+
+    .composer-modal[data-open="true"] .composer-modal-panel{
+      transform:translateY(0);
+    }
+
+    .composer-modal-close{
+      width:44px;
+      height:44px;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
     }
 
     @media (min-width:1024px){
@@ -177,10 +208,18 @@
         align-self:start;
       }
 
-      .mobile-composer{
-        position:static;
-        top:auto;
-        box-shadow:none;
+      .composer-modal{
+        align-items:center;
+        padding:1.5rem;
+      }
+
+      .composer-modal-panel{
+        max-width:900px;
+        min-height:auto;
+        max-height:min(90vh, 920px);
+        border:1px solid var(--line);
+        border-radius:34px;
+        box-shadow:0 30px 80px rgba(0,0,0,.34);
       }
     }
   </style>
@@ -261,67 +300,108 @@
         <!-- Feed -->
         <section class="space-y-5 min-w-0">
 
-          <!-- Facebook-like composer -->
-          <section id="composer" class="panel rounded-[28px] p-4 sm:p-5 composer-shell composer-collapsed mobile-composer">
+          <!-- Composer trigger -->
+          <button
+            id="composer-trigger"
+            type="button"
+            class="w-full text-left panel rounded-[28px] p-4 sm:p-5 composer-shell composer-trigger"
+            aria-haspopup="dialog"
+            aria-controls="composer-modal"
+            aria-expanded="false"
+          >
             <div class="flex items-start gap-3">
               <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
 
               <div class="flex-1 min-w-0">
-                <label for="post-text" class="sr-only">Share something</label>
-                <textarea
-                  id="post-text"
-                  rows="1"
-                  class="w-full rounded-[26px] px-4 py-3 btn-soft composer-input composer-textarea text-sm sm:text-[15px] soft"
-                  placeholder="What would you like to share today?"
-                ></textarea>
+                <div class="w-full rounded-[26px] px-4 btn-soft composer-input composer-trigger-field text-sm sm:text-[15px] soft">
+                  What would you like to share today?
+                </div>
               </div>
             </div>
+          </button>
 
-            <div class="composer-details rounded-[22px] panel-2 p-4">
-              <div class="flex flex-col gap-4">
-                <div>
-                  <div class="font-medium text-sm">Quick publish</div>
-                  <div class="mt-1 text-sm soft">Choose a post type, attach media, then publish a local preview.</div>
-                </div>
-
-                <div class="grid grid-cols-3 gap-2">
-                  <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft upload-type-active text-sm font-medium" data-upload-type="photo" aria-pressed="true">Photo</button>
-                  <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="video" aria-pressed="false">Video</button>
-                  <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="carousel" aria-pressed="false">Carousel</button>
-                </div>
-
-                <div class="flex flex-col gap-3">
+          <div
+            id="composer-modal"
+            class="composer-modal"
+            data-open="false"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="composer-modal-title"
+            aria-hidden="true"
+          >
+            <div class="composer-modal-panel">
+              <section id="composer" class="p-4 sm:p-6 lg:p-7">
+                <div class="flex items-center justify-between gap-3">
                   <div>
-                    <div class="text-xs uppercase tracking-[0.14em] muted">Media</div>
+                    <div id="composer-modal-title" class="text-lg sm:text-xl font-semibold">Create a new post</div>
+                    <div class="mt-1 text-sm soft">Upload media and send the post for review.</div>
                   </div>
-
-                  <input id="media-input" type="file" class="hidden" accept="image/*" />
-
-                  <button id="media-dropzone" type="button" class="media-dropzone w-full rounded-[20px] p-5 text-left">
-                    <div id="upload-heading" class="font-medium text-sm">Upload a photo</div>
-                    <div id="upload-copy" class="mt-1 text-sm soft">JPG, PNG, or WEBP. Drag files here or choose them manually.</div>
-                  </button>
+                  <button id="composer-close" type="button" class="composer-modal-close btn-soft text-xl leading-none" aria-label="Close post composer">×</button>
                 </div>
 
-                <div id="selected-files" class="hidden rounded-[20px] border line p-3">
-                  <div class="flex items-start justify-between gap-3">
-                    <div>
-                      <div class="font-medium text-sm">Selected media</div>
-                      <div id="selected-meta" class="mt-1 text-xs uppercase tracking-[0.14em] muted"></div>
+                <div class="mt-5 rounded-[28px] panel p-4 sm:p-5 composer-shell">
+                  <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials">S</div>
+
+                    <div class="flex-1 min-w-0">
+                      <label for="post-text" class="sr-only">Share something</label>
+                      <textarea
+                        id="post-text"
+                        rows="4"
+                        class="w-full rounded-[26px] px-4 py-3 btn-soft composer-input composer-textarea text-sm sm:text-[15px] soft"
+                        placeholder="What would you like to share today?"
+                      ></textarea>
                     </div>
-                    <button id="clear-files" type="button" class="px-3 py-2 rounded-xl btn-soft text-sm">Clear</button>
                   </div>
-                  <div id="media-preview" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
-                </div>
 
-                <p id="publish-status" class="text-sm muted" aria-live="polite">Frontend preview only. Server upload will be connected later.</p>
+                  <div class="mt-4 rounded-[22px] panel-2 p-4">
+                    <div class="flex flex-col gap-4">
+                      <div>
+                        <div class="font-medium text-sm">Quick publish</div>
+                        <div class="mt-1 text-sm soft">Choose a post type, upload the media, then send the post for review.</div>
+                      </div>
 
-                <div class="flex justify-end pt-1">
-                  <button id="publish-post" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold">Publish</button>
+                      <div class="grid grid-cols-3 gap-2">
+                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft upload-type-active text-sm font-medium" data-upload-type="photo" aria-pressed="true">Photo</button>
+                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="video" aria-pressed="false">Video</button>
+                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="carousel" aria-pressed="false">Carousel</button>
+                      </div>
+
+                      <div class="flex flex-col gap-3">
+                        <div>
+                          <div class="text-xs uppercase tracking-[0.14em] muted">Media</div>
+                        </div>
+
+                        <input id="media-input" type="file" class="hidden" accept="image/*" />
+
+                        <button id="media-dropzone" type="button" class="media-dropzone w-full rounded-[20px] p-5 text-left">
+                          <div id="upload-heading" class="font-medium text-sm">Upload a photo</div>
+                          <div id="upload-copy" class="mt-1 text-sm soft">JPG, PNG, WEBP, GIF, or HEIC. Drag files here or choose them manually.</div>
+                        </button>
+                      </div>
+
+                      <div id="selected-files" class="hidden rounded-[20px] border line p-3">
+                        <div class="flex items-start justify-between gap-3">
+                          <div>
+                            <div class="font-medium text-sm">Selected media</div>
+                            <div id="selected-meta" class="mt-1 text-xs uppercase tracking-[0.14em] muted"></div>
+                          </div>
+                          <button id="clear-files" type="button" class="px-3 py-2 rounded-xl btn-soft text-sm">Clear</button>
+                        </div>
+                        <div id="media-preview" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
+                      </div>
+
+                      <p id="publish-status" class="text-sm muted" aria-live="polite">Choose your media, then send the post for review.</p>
+
+                      <div class="flex justify-end pt-1">
+                        <button id="publish-post" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed">Send for review</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </section>
             </div>
-          </section>
+          </div>
 
           <div id="feed-list" class="space-y-5">
             <!-- Feed card 1 -->
@@ -467,339 +547,7 @@
     </nav>
   </div>
 
-  <script>
-    const uploadConfigs = {
-      photo: {
-        accept: "image/*",
-        multiple: false,
-        title: "Upload a photo",
-        description: "JPG, PNG, or WEBP. Drag files here or choose them manually.",
-        postLabel: "Photo Post"
-      },
-      video: {
-        accept: "video/*",
-        multiple: false,
-        title: "Upload a video",
-        description: "MP4, MOV, or WEBM. Drag a video here or choose it manually.",
-        postLabel: "Video Post"
-      },
-      carousel: {
-        accept: "image/*",
-        multiple: true,
-        title: "Upload a carousel",
-        description: "Select at least two images for a swipe-style carousel preview.",
-        postLabel: "Carousel"
-      }
-    };
-
-    const uploadTypeButtons = Array.from(document.querySelectorAll(".upload-type-btn"));
-    const postText = document.getElementById("post-text");
-    const mediaInput = document.getElementById("media-input");
-    const composer = document.getElementById("composer");
-    const mediaDropzone = document.getElementById("media-dropzone");
-    const uploadHeading = document.getElementById("upload-heading");
-    const uploadCopy = document.getElementById("upload-copy");
-    const selectedFilesPanel = document.getElementById("selected-files");
-    const selectedMeta = document.getElementById("selected-meta");
-    const mediaPreview = document.getElementById("media-preview");
-    const clearFilesButton = document.getElementById("clear-files");
-    const publishButton = document.getElementById("publish-post");
-    const publishStatus = document.getElementById("publish-status");
-    const feedList = document.getElementById("feed-list");
-
-    let currentUploadType = "photo";
-    let selectedFiles = [];
-
-    function setComposerExpanded(expanded) {
-      composer.classList.toggle("composer-expanded", expanded);
-      composer.classList.toggle("composer-collapsed", !expanded);
-      postText.rows = expanded ? 4 : 1;
-    }
-
-    function formatFileSize(bytes) {
-      if (bytes < 1024 * 1024) {
-        return (bytes / 1024).toFixed(1) + " KB";
-      }
-
-      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-    }
-
-    function escapeHtml(value) {
-      return value
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function setStatus(message, tone) {
-      publishStatus.textContent = message;
-      publishStatus.classList.remove("text-red-300", "gold", "muted");
-
-      if (tone === "error") {
-        publishStatus.classList.add("text-red-300");
-        return;
-      }
-
-      if (tone === "success") {
-        publishStatus.classList.add("gold");
-        return;
-      }
-
-      publishStatus.classList.add("muted");
-    }
-
-    function clearSelectedFiles(options) {
-      selectedFiles = [];
-      mediaInput.value = "";
-      mediaPreview.innerHTML = "";
-      selectedFilesPanel.classList.add("hidden");
-
-      if (!options || !options.keepStatus) {
-        setStatus("Frontend preview only. Server upload will be connected later.");
-      }
-    }
-
-    function setUploadType(type) {
-      currentUploadType = type;
-      const config = uploadConfigs[type];
-
-      uploadTypeButtons.forEach((button) => {
-        const isActive = button.dataset.uploadType === type;
-        button.classList.toggle("upload-type-active", isActive);
-        button.setAttribute("aria-pressed", isActive ? "true" : "false");
-      });
-
-      mediaInput.accept = config.accept;
-      mediaInput.multiple = config.multiple;
-      uploadHeading.textContent = config.title;
-      uploadCopy.textContent = config.description;
-
-      clearSelectedFiles({ keepStatus: true });
-      setStatus("Ready for a " + type + " post.", "muted");
-    }
-
-    function getValidFiles(files) {
-      const items = Array.from(files);
-
-      if (currentUploadType === "video") {
-        return items.filter((file) => file.type.startsWith("video/")).slice(0, 1);
-      }
-
-      const images = items.filter((file) => file.type.startsWith("image/"));
-
-      if (currentUploadType === "carousel") {
-        return images;
-      }
-
-      return images.slice(0, 1);
-    }
-
-    function renderSelectedFiles() {
-      mediaPreview.innerHTML = "";
-
-      if (!selectedFiles.length) {
-        selectedFilesPanel.classList.add("hidden");
-        return;
-      }
-
-      selectedFilesPanel.classList.remove("hidden");
-      selectedMeta.textContent = uploadConfigs[currentUploadType].postLabel + " • " + selectedFiles.length + " file" + (selectedFiles.length > 1 ? "s" : "") + " selected";
-
-      selectedFiles.forEach((file, index) => {
-        const previewTile = document.createElement("div");
-        previewTile.className = "preview-tile rounded-[18px] p-3";
-
-        const mediaUrl = URL.createObjectURL(file);
-        let mediaMarkup = "";
-
-        if (file.type.startsWith("video/")) {
-          mediaMarkup = '<video src="' + mediaUrl + '" class="w-full aspect-[16/11] rounded-[14px] object-cover" controls preload="metadata"></video>';
-        } else {
-          mediaMarkup = '<img src="' + mediaUrl + '" alt="' + escapeHtml(file.name) + '" class="w-full aspect-[16/11] rounded-[14px] object-cover" />';
-        }
-
-        previewTile.innerHTML = [
-          mediaMarkup,
-          '<div class="mt-3 text-sm font-medium">' + escapeHtml(file.name) + "</div>",
-          '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Item ' + (index + 1) + " • " + formatFileSize(file.size) + "</div>"
-        ].join("");
-
-        mediaPreview.appendChild(previewTile);
-      });
-    }
-
-    function updateSelectedFiles(files) {
-      const validFiles = getValidFiles(files);
-
-      if (!validFiles.length) {
-        clearSelectedFiles({ keepStatus: true });
-        setStatus("Choose a valid " + currentUploadType + " file before publishing.", "error");
-        return;
-      }
-
-      if (currentUploadType === "carousel" && validFiles.length < 2) {
-        selectedFiles = validFiles;
-        renderSelectedFiles();
-        setStatus("Carousel posts need at least two images.", "error");
-        return;
-      }
-
-      selectedFiles = validFiles;
-      renderSelectedFiles();
-      setStatus(validFiles.length + " file" + (validFiles.length > 1 ? "s" : "") + " ready to publish.", "success");
-    }
-
-    function buildMediaMarkup(type, files) {
-      if (!files.length) {
-        return "";
-      }
-
-      if (type === "video") {
-        const file = files[0];
-        const src = URL.createObjectURL(file);
-
-        return [
-          '<div class="mt-4 overflow-hidden rounded-[22px] border line">',
-          '<video src="' + src + '" class="w-full aspect-[16/11] object-cover block" controls preload="metadata"></video>',
-          "</div>"
-        ].join("");
-      }
-
-      if (type === "carousel") {
-        const items = files.map((file, index) => {
-          const src = URL.createObjectURL(file);
-          return '<img src="' + src + '" alt="Carousel item ' + (index + 1) + '" class="w-[180px] sm:w-[210px] aspect-[3/4] object-cover rounded-[20px] border line shrink-0" />';
-        });
-
-        return '<div class="mt-4 flex gap-3 overflow-x-auto hide-scrollbar">' + items.join("") + "</div>";
-      }
-
-      const image = files[0];
-      const imageSrc = URL.createObjectURL(image);
-
-      return [
-        '<div class="mt-4 overflow-hidden rounded-[22px] border line">',
-        '<img src="' + imageSrc + '" alt="' + escapeHtml(image.name) + '" class="w-full aspect-[16/11] object-cover block" />',
-        "</div>"
-      ].join("");
-    }
-
-    function createLocalPost() {
-      const config = uploadConfigs[currentUploadType];
-      const article = document.createElement("article");
-      const activeModel = window.__SUFALY_MODEL__ || {};
-      article.className = "panel rounded-[28px] overflow-hidden";
-
-      const safeText = escapeHtml(postText.value.trim());
-      const mediaMarkup = buildMediaMarkup(currentUploadType, selectedFiles);
-      const postLabel = selectedFiles.length ? config.postLabel : "Text Post";
-      const displayName = escapeHtml(
-        activeModel.full_legal_name ||
-        activeModel.stage_name ||
-        activeModel.email ||
-        "Creator"
-      );
-      const initials = escapeHtml(activeModel.initials || "S");
-
-      article.innerHTML = [
-        '<div class="p-4 sm:p-5">',
-        '<div class="flex items-start justify-between gap-3">',
-        '<div class="flex items-start gap-3 min-w-0">',
-        '<div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">' + initials + "</div>",
-        '<div class="min-w-0">',
-        '<div class="font-semibold">' + displayName + "</div>",
-        '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' + postLabel + " • Just now</div>",
-        "</div>",
-        "</div>",
-        '<span class="px-3 py-2 rounded-xl btn-soft text-sm">Local preview</span>',
-        "</div>",
-        (safeText ? '<p class="mt-4 text-sm sm:text-[15px] leading-7 soft">' + safeText + "</p>" : ""),
-        mediaMarkup,
-        '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
-        '<span class="px-3 py-2 rounded-full metric gold">Ready to sync</span>',
-        '<span class="px-3 py-2 rounded-full metric">' + (selectedFiles.length ? selectedFiles.length + " media item" + (selectedFiles.length > 1 ? "s" : "") : "Text only") + "</span>",
-        '<span class="px-3 py-2 rounded-full metric">Frontend only</span>',
-        "</div>",
-        "</div>"
-      ].join("");
-
-      return article;
-    }
-
-    uploadTypeButtons.forEach((button) => {
-      button.addEventListener("click", () => {
-        setUploadType(button.dataset.uploadType);
-      });
-    });
-
-    mediaDropzone.addEventListener("click", () => {
-      mediaInput.click();
-    });
-
-    mediaInput.addEventListener("change", (event) => {
-      updateSelectedFiles(event.target.files);
-    });
-
-    mediaDropzone.addEventListener("dragover", (event) => {
-      event.preventDefault();
-      mediaDropzone.classList.add("media-dropzone-active");
-    });
-
-    mediaDropzone.addEventListener("dragleave", () => {
-      mediaDropzone.classList.remove("media-dropzone-active");
-    });
-
-    mediaDropzone.addEventListener("drop", (event) => {
-      event.preventDefault();
-      mediaDropzone.classList.remove("media-dropzone-active");
-      updateSelectedFiles(event.dataTransfer.files);
-    });
-
-    clearFilesButton.addEventListener("click", () => {
-      clearSelectedFiles({ keepStatus: true });
-      setStatus("Media selection cleared.", "muted");
-    });
-
-    composer.addEventListener("focusout", () => {
-      window.setTimeout(() => {
-        if (!composer.contains(document.activeElement)) {
-          setComposerExpanded(false);
-        }
-      }, 0);
-    });
-
-    postText.addEventListener("focus", () => {
-      setComposerExpanded(true);
-    });
-
-    publishButton.addEventListener("click", () => {
-      const trimmedText = postText.value.trim();
-
-      if (!trimmedText && !selectedFiles.length) {
-        setStatus("Add some text or choose media before publishing.", "error");
-        return;
-      }
-
-      if (currentUploadType === "carousel" && selectedFiles.length === 1) {
-        setStatus("Carousel posts need at least two images.", "error");
-        return;
-      }
-
-      const localPost = createLocalPost();
-      feedList.prepend(localPost);
-
-      postText.value = "";
-      clearSelectedFiles({ keepStatus: true });
-      setStatus("Post published locally. Backend upload will be added later.", "success");
-      publishButton.blur();
-      setComposerExpanded(false);
-    });
-
-    setUploadType("photo");
-    setComposerExpanded(false);
-  </script>
   <script src="/js/model-app.js"></script>
+  <script src="/js/dashboard-posts.js"></script>
 </body>
 </html>
