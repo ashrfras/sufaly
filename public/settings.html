@@ -71,6 +71,13 @@
       border-color:var(--line-strong);
     }
 
+    .btn-soft[aria-current="page"]{
+      background:rgba(196,144,73,.12);
+      border-color:var(--line-strong);
+      color:var(--gold);
+      box-shadow:inset 0 0 0 1px rgba(196,144,73,.08);
+    }
+
     .avatar-ring{
       border:1px solid var(--line-strong);
       background:rgba(255,255,255,.03);
@@ -111,8 +118,8 @@
       <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="h-[72px] flex items-center justify-between gap-4">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-              S
+            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.png" alt="Sufaly logo" class="w-full h-full object-contain p-1" />
             </div>
             <div class="min-w-0">
               <div class="font-semibold tracking-[0.02em]">Sufaly</div>
@@ -138,7 +145,7 @@
         <aside class="space-y-5 hidden lg:block settings-sidebar">
           <section class="panel rounded-[26px] p-5">
             <div class="flex items-center gap-4">
-              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials">S</div>
+              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
               <div class="min-w-0">
                 <div class="text-lg font-semibold" data-model-text="full_legal_name">Creator</div>
                 <div class="mt-1 text-sm muted" data-model-text="handle">@creator</div>
@@ -166,16 +173,6 @@
 
         <!-- Content -->
         <section class="space-y-5 min-w-0">
-          <!-- Heading -->
-          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-            <div>
-              <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em]">Settings</h1>
-              <p class="mt-2 text-sm sm:text-base soft">
-                Update your creator profile and payout details.
-              </p>
-            </div>
-
-          </div>
 
           <!-- Personal Information -->
           <section id="personal-information" class="panel rounded-[28px] p-5 sm:p-6">
@@ -184,6 +181,30 @@
               <p class="mt-2 text-sm soft">
                 Basic creator information used for your profile and account.
               </p>
+            </div>
+
+            <div class="mt-6 panel-2 rounded-[24px] p-4 sm:p-5">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="w-20 h-20 rounded-[24px] avatar-ring flex items-center justify-center gold font-semibold text-xl shrink-0 overflow-hidden" data-settings-avatar-preview>
+                  <img data-settings-avatar-image class="w-full h-full object-cover hidden" alt="Profile image preview" />
+                  <span data-settings-avatar-fallback>S</span>
+                </div>
+
+                <div class="min-w-0 flex-1">
+                  <div class="text-sm font-medium">Profile Image</div>
+                  <p class="mt-1 text-sm soft">
+                    Upload a clear image for your creator profile. PNG, JPG, WEBP, GIF, HEIC, or AVIF up to 10 MB.
+                  </p>
+
+                  <div class="mt-3 flex flex-wrap items-center gap-3">
+                    <input id="profile-image-input" type="file" accept="image/*" class="hidden" />
+                    <button type="button" data-profile-image-trigger class="h-11 px-4 rounded-xl btn-soft text-sm font-medium">
+                      Upload Image
+                    </button>
+                    <div class="text-xs muted" data-profile-image-name>No new image selected.</div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="mt-6 grid sm:grid-cols-2 gap-4">
@@ -268,7 +289,8 @@
                 <label class="block text-sm font-medium mb-2">Crypto Wallet Address</label>
                 <input
                   type="text"
-                  value="0x84fA4fA2B9e1B7cB31D32A0E0f72fA31D95C11F2"
+                  value=""
+                  data-model-value="crypto_wallet_address"
                   class="field w-full h-12 rounded-xl px-4 text-sm"
                   placeholder="Enter your wallet address"
                 />
@@ -285,14 +307,14 @@
 
           <!-- Bottom actions -->
           <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <button type="button" data-logout class="hidden md:inline-flex h-12 px-5 rounded-xl btn-soft text-sm font-medium items-center justify-center">
-              Logout
-            </button>
-            <div class="flex flex-col-reverse gap-3 md:flex-row md:items-center">
-              <button class="h-12 px-5 rounded-xl btn-soft text-sm font-medium">
-                Cancel
+            <div class="flex flex-col gap-3 md:flex-row md:items-center">
+              <button type="button" data-logout class="hidden md:inline-flex h-12 px-5 rounded-xl btn-soft text-sm font-medium items-center justify-center">
+                Logout
               </button>
-              <button class="h-12 px-5 rounded-xl btn-gold text-sm font-semibold">
+              <p class="text-sm muted min-h-[20px]" data-settings-status aria-live="polite"></p>
+            </div>
+            <div class="flex items-center justify-end">
+              <button type="button" data-settings-save class="h-12 px-5 rounded-xl btn-gold text-sm font-semibold">
                 Save Changes
               </button>
             </div>
@@ -317,5 +339,6 @@
     </nav>
   </div>
   <script src="/js/model-app.js"></script>
+  <script src="/js/settings.js"></script>
 </body>
 </html>

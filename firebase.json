@@ -58,6 +58,13 @@
         }
       },
       {
+        "source": "/api/model/profile-image-upload",
+        "function": {
+          "functionId": "prepareProfileImageUpload",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/upload-urls",
         "function": {
           "functionId": "preparePostUploads",

@@ -73,6 +73,13 @@
       border-color:var(--line-strong);
     }
 
+    .btn-soft[aria-current="page"]{
+      background:rgba(196,144,73,.12);
+      border-color:var(--line-strong);
+      color:var(--gold);
+      box-shadow:inset 0 0 0 1px rgba(196,144,73,.08);
+    }
+
     .avatar-ring{
       border:1px solid var(--line-strong);
       background:rgba(255,255,255,.03);
@@ -117,8 +124,8 @@
       <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="h-[72px] flex items-center justify-between gap-4">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0">
-              S
+            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.png" alt="Sufaly logo" class="w-full h-full object-contain p-1" />
             </div>
             <div class="min-w-0">
               <div class="font-semibold tracking-[0.02em]">Sufaly</div>
@@ -144,7 +151,7 @@
         <aside class="space-y-5 payouts-sidebar">
           <section class="hidden lg:block panel rounded-[26px] p-5">
             <div class="flex items-center gap-4">
-              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials">S</div>
+              <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
               <div class="min-w-0">
                 <div class="text-lg font-semibold" data-model-text="full_legal_name">Creator</div>
                 <div class="mt-1 text-sm muted" data-model-text="handle">@creator</div>

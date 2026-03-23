@@ -218,6 +218,10 @@ function normalizeModelDocument(documentSnapshot) {
     country: typeof data.country === "string" ? data.country.trim() : "",
     social_link: typeof data.social_link === "string" ? data.social_link.trim() : "",
     about: typeof data.about === "string" ? data.about.trim() : "",
+    crypto_wallet_address:
+      typeof data.crypto_wallet_address === "string" ? data.crypto_wallet_address.trim() : "",
+    profile_image_url:
+      typeof data.profile_image_url === "string" ? data.profile_image_url.trim() : "",
     is_approved: data.is_approved === true,
     handle: buildHandle(data),
     initials: buildInitials(data)
@@ -387,6 +391,7 @@ module.exports = {
   createModelSession,
   findApprovedModelByCredentials,
   getAuthenticatedModel,
+  normalizeModelDocument,
   requireModelAuth,
   resolvePostLoginPath,
   revokeCurrentSession,

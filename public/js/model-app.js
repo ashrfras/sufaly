@@ -22,6 +22,31 @@
     return typeof value === "string" ? value : "";
   }
 
+  function applyAvatarBindings(model) {
+    document.querySelectorAll("[data-model-avatar]").forEach((element) => {
+      const imageUrl = getModelValue(model, element.dataset.modelAvatar);
+      const fallbackKey = element.dataset.modelAvatarFallback || element.dataset.modelText || "initials";
+      const fallbackText = getModelValue(model, fallbackKey) || element.dataset.modelFallback || "";
+
+      element.innerHTML = "";
+
+      if (!imageUrl) {
+        element.classList.remove("overflow-hidden");
+        element.textContent = fallbackText;
+        return;
+      }
+
+      element.classList.add("overflow-hidden");
+
+      const image = document.createElement("img");
+      image.src = imageUrl;
+      image.alt = getModelValue(model, "full_legal_name") || "Profile image";
+      image.className = "w-full h-full object-cover block";
+      image.loading = "lazy";
+      element.appendChild(image);
+    });
+  }
+
   function applyModelBindings(model) {
     window.__SUFALY_MODEL__ = model;
 
@@ -33,6 +58,13 @@
     document.querySelectorAll("[data-model-value]").forEach((element) => {
       element.value = getModelValue(model, element.dataset.modelValue);
     });
+
+    applyAvatarBindings(model);
+    document.dispatchEvent(new CustomEvent("sufaly:model-applied", {
+      detail: {
+        model
+      }
+    }));
   }
 
   async function fetchCurrentModel() {
@@ -91,6 +123,10 @@
   logoutButtons.forEach((button) => {
     button.addEventListener("click", logout);
   });
+
+  window.__SUFALY_MODEL_APP__ = {
+    applyModelBindings
+  };
 
   bootstrapProtectedPage();
 })();
