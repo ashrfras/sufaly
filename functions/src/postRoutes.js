@@ -13,6 +13,7 @@ const POST_COLLECTION = "post";
 const POST_TYPES = new Set(["photo", "video", "carousel"]);
 const ALLOWED_PREPARE_KEYS = new Set(["type", "files"]);
 const ALLOWED_CREATE_KEYS = new Set(["draft_id", "type", "caption", "media"]);
+const ALLOWED_DELETE_KEYS = new Set(["post_id"]);
 const MAX_CAPTION_LENGTH = 2000;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -227,6 +228,21 @@ function parseCreatePostPayload(req) {
   };
 }
 
+function parseDeletePostPayload(req) {
+  ensureJsonRequest(req);
+  const payload = ensureObjectPayload(req);
+  rejectUnknownKeys(payload, ALLOWED_DELETE_KEYS);
+
+  return {
+    postId: sanitizeSingleLine(payload.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    })
+  };
+}
+
 function normalizePageSize(value) {
   if (value === undefined || value === null || value === "") {
     return DEFAULT_POST_PAGE_SIZE;
@@ -429,6 +445,121 @@ function normalizeStoredPost(documentSnapshot) {
   };
 }
 
+function normalizeStoredReviewStatus(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function isStoredPostDeleted(data) {
+  return data && data.is_deleted === true;
+}
+
+function isStoredPostActive(data) {
+  const reviewStatus = normalizeStoredReviewStatus(data.review_status);
+  return data.is_approved === true || reviewStatus === "approved";
+}
+
+function isStoredPostUnderReview(data) {
+  const reviewStatus = normalizeStoredReviewStatus(data.review_status);
+
+  return (
+    !isStoredPostActive(data) &&
+    (reviewStatus === "" || reviewStatus === "pending" || reviewStatus === "in_review" || reviewStatus === "under_review")
+  );
+}
+
+async function getPostDashboardStats(postCollection, modelId) {
+  const statsSnapshot = await postCollection
+    .where("model_id", "==", modelId)
+    .select("review_status", "is_approved", "is_deleted")
+    .get();
+
+  const stats = {
+    active_posts: 0,
+    review_posts: 0
+  };
+
+  statsSnapshot.forEach((documentSnapshot) => {
+    const data = documentSnapshot.data() || {};
+
+    if (isStoredPostDeleted(data)) {
+      return;
+    }
+
+    if (isStoredPostActive(data)) {
+      stats.active_posts += 1;
+      return;
+    }
+
+    if (isStoredPostUnderReview(data)) {
+      stats.review_posts += 1;
+    }
+  });
+
+  return stats;
+}
+
+async function resolvePostsCursorSnapshot(postCollection, cursor, modelId) {
+  if (!cursor) {
+    return null;
+  }
+
+  const cursorSnapshot = await postCollection.doc(cursor).get();
+
+  if (!cursorSnapshot.exists) {
+    throw new HttpError(400, "Cursor could not be found.");
+  }
+
+  const cursorData = cursorSnapshot.data() || {};
+
+  if (cursorData.model_id !== modelId) {
+    throw new HttpError(403, "Cursor does not belong to the current model.");
+  }
+
+  return cursorSnapshot;
+}
+
+async function listVisiblePostsPage(postCollection, modelId, limit, cursorSnapshot) {
+  const visibleDocuments = [];
+  let pageCursorSnapshot = cursorSnapshot || null;
+
+  while (visibleDocuments.length < limit + 1) {
+    let query = postCollection
+      .where("model_id", "==", modelId)
+      .orderBy("created_at", "desc")
+      .limit(limit + 1);
+
+    if (pageCursorSnapshot) {
+      query = query.startAfter(pageCursorSnapshot);
+    }
+
+    const snapshot = await query.get();
+
+    if (snapshot.empty) {
+      break;
+    }
+
+    snapshot.docs.forEach((documentSnapshot) => {
+      if (visibleDocuments.length >= limit + 1) {
+        return;
+      }
+
+      const data = documentSnapshot.data() || {};
+
+      if (!isStoredPostDeleted(data)) {
+        visibleDocuments.push(documentSnapshot);
+      }
+    });
+
+    if (visibleDocuments.length >= limit + 1 || snapshot.docs.length < limit + 1) {
+      break;
+    }
+
+    pageCursorSnapshot = snapshot.docs[snapshot.docs.length - 1];
+  }
+
+  return visibleDocuments;
+}
+
 function sendError(res, req, error) {
   const statusCode = error instanceof HttpError ? error.statusCode : 500;
   const message = error instanceof HttpError ? error.message : "Unexpected server error.";
@@ -439,6 +570,65 @@ function sendError(res, req, error) {
 
   setNoStore(res);
   sendJson(res, statusCode, {error: message});
+}
+
+function getErrorMessage(error) {
+  return error && typeof error.message === "string" ? error.message : "";
+}
+
+function shouldFallbackToResumableUpload(error) {
+  const message = getErrorMessage(error);
+
+  if (!message) {
+    return false;
+  }
+
+  return (
+    /signblob/i.test(message) ||
+    /cannot sign data/i.test(message) ||
+    /private[_ ]key/i.test(message) ||
+    /client_email/i.test(message) ||
+    /service account token creator/i.test(message) ||
+    /failed to sign/i.test(message)
+  );
+}
+
+async function createUploadUrl(bucket, storagePath, contentType, expiresAt, req) {
+  const fileRef = bucket.file(storagePath);
+
+  try {
+    const [uploadUrl] = await fileRef.getSignedUrl({
+      version: "v4",
+      action: "write",
+      expires: expiresAt,
+      contentType
+    });
+
+    return uploadUrl;
+  } catch (error) {
+    if (!shouldFallbackToResumableUpload(error)) {
+      throw error;
+    }
+
+    const origin = typeof req.get === "function" ? req.get("origin") || "" : "";
+    const options = {
+      metadata: {
+        contentType
+      }
+    };
+
+    if (origin) {
+      options.origin = origin;
+    }
+
+    console.warn("Signed upload URL failed; falling back to resumable upload session.", {
+      storagePath,
+      message: getErrorMessage(error)
+    });
+
+    const [uploadUrl] = await fileRef.createResumableUpload(options);
+    return uploadUrl;
+  }
 }
 
 const preparePostUploads = functions.region("us-central1").https.onRequest(async (req, res) => {
@@ -457,7 +647,7 @@ const preparePostUploads = functions.region("us-central1").https.onRequest(async
   try {
     const authenticated = await requireModelAuth(req);
     const payload = parsePrepareUploadsPayload(req);
-    const bucket = getStorageBucket();
+    const bucket = await getStorageBucket();
     const draftId = getDb().collection(POST_COLLECTION).doc().id;
     const expiresAt = Date.now() + SIGNED_UPLOAD_TTL_MS;
 
@@ -469,12 +659,13 @@ const preparePostUploads = functions.region("us-central1").https.onRequest(async
         file.contentType,
         file.index
       );
-      const [uploadUrl] = await bucket.file(storagePath).getSignedUrl({
-        version: "v4",
-        action: "write",
-        expires: expiresAt,
-        contentType: file.contentType
-      });
+      const uploadUrl = await createUploadUrl(
+        bucket,
+        storagePath,
+        file.contentType,
+        expiresAt,
+        req
+      );
 
       return {
         name: file.name,
@@ -515,40 +706,28 @@ const listPosts = functions.region("us-central1").https.onRequest(async (req, re
     const authenticated = await requireModelAuth(req);
     const {limit, cursor} = parseListPostsQuery(req);
     const postCollection = getDb().collection(POST_COLLECTION);
-    let query = postCollection
-      .where("model_id", "==", authenticated.model.id)
-      .orderBy("created_at", "desc")
-      .limit(limit + 1);
+    const cursorSnapshot = await resolvePostsCursorSnapshot(postCollection, cursor, authenticated.model.id);
 
-    if (cursor) {
-      const cursorSnapshot = await postCollection.doc(cursor).get();
-
-      if (!cursorSnapshot.exists) {
-        throw new HttpError(400, "Cursor could not be found.");
-      }
-
-      const cursorData = cursorSnapshot.data() || {};
-
-      if (cursorData.model_id !== authenticated.model.id) {
-        throw new HttpError(403, "Cursor does not belong to the current model.");
-      }
-
-      query = query.startAfter(cursorSnapshot);
-    }
-
-    const snapshot = await query.get();
-    const hasMore = snapshot.docs.length > limit;
-    const pageDocuments = hasMore ? snapshot.docs.slice(0, limit) : snapshot.docs;
-    const posts = pageDocuments.map(normalizeStoredPost);
+    const [pageDocuments, stats] = await Promise.all([
+      listVisiblePostsPage(postCollection, authenticated.model.id, limit, cursorSnapshot),
+      getPostDashboardStats(postCollection, authenticated.model.id)
+    ]);
+    const hasMore = pageDocuments.length > limit;
+    const visiblePageDocuments = hasMore ? pageDocuments.slice(0, limit) : pageDocuments;
+    const posts = visiblePageDocuments.map(normalizeStoredPost);
 
     setNoStore(res);
     sendJson(res, 200, {
       ok: true,
       posts,
+      stats,
       pagination: {
         limit,
         has_more: hasMore,
-        next_cursor: hasMore && pageDocuments.length ? pageDocuments[pageDocuments.length - 1].id : ""
+        next_cursor:
+          hasMore && visiblePageDocuments.length ?
+            visiblePageDocuments[visiblePageDocuments.length - 1].id :
+            ""
       }
     });
   } catch (error) {
@@ -573,7 +752,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
   try {
     const authenticated = await requireModelAuth(req);
     const payload = parseCreatePostPayload(req);
-    const bucket = getStorageBucket();
+    const bucket = await getStorageBucket();
     const expectedPrefix = "post/" + authenticated.model.id + "/" + payload.draftId + "/";
     const postReference = getDb().collection(POST_COLLECTION).doc(payload.draftId);
     const existingSnapshot = await postReference.get();
@@ -627,6 +806,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       review_status: "pending",
       is_approved: false,
       is_appoved: false,
+      is_deleted: false,
       created_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp(),
       submitted_at: FieldValue.serverTimestamp()
@@ -653,8 +833,67 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
   }
 });
 
+const deletePost = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "POST") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    const authenticated = await requireModelAuth(req);
+    const {postId} = parseDeletePostPayload(req);
+    const postReference = getDb().collection(POST_COLLECTION).doc(postId);
+    const postSnapshot = await postReference.get();
+
+    if (!postSnapshot.exists) {
+      throw new HttpError(404, "Post could not be found.");
+    }
+
+    const postData = postSnapshot.data() || {};
+
+    if (postData.model_id !== authenticated.model.id) {
+      throw new HttpError(403, "Post does not belong to the current model.");
+    }
+
+    if (isStoredPostDeleted(postData)) {
+      setNoStore(res);
+      sendJson(res, 200, {
+        ok: true,
+        id: postId,
+        message: "Post deleted."
+      });
+      return;
+    }
+
+    const {FieldValue} = getFirestoreLib();
+
+    await postReference.set({
+      is_deleted: true,
+      updated_at: FieldValue.serverTimestamp()
+    }, {merge: true});
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      id: postId,
+      message: "Post deleted."
+    });
+  } catch (error) {
+    console.error("Failed to delete post", error);
+    sendError(res, req, error);
+  }
+});
+
 module.exports = {
   createPost,
+  deletePost,
   listPosts,
   preparePostUploads
 };

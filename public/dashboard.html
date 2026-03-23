@@ -262,6 +262,44 @@
       cursor:zoom-in;
     }
 
+    .post-menu-trigger{
+      width:42px;
+      height:42px;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      font-size:1.05rem;
+      line-height:1;
+    }
+
+    .post-menu-panel{
+      position:absolute;
+      top:calc(100% + .5rem);
+      right:0;
+      z-index:20;
+      min-width:140px;
+      box-shadow:0 18px 46px rgba(0,0,0,.28);
+    }
+
+    .post-menu-panel[data-open="false"]{
+      display:none;
+    }
+
+    .post-menu-item{
+      width:100%;
+      border:none;
+      background:transparent;
+      text-align:left;
+      padding:.75rem .9rem;
+      border-radius:14px;
+      transition:background .18s ease, color .18s ease;
+    }
+
+    .post-menu-item:hover{
+      background:rgba(255,255,255,.04);
+    }
+
     @media (min-width:1024px){
       .dashboard-sidebar{
         position:sticky;
@@ -332,12 +370,12 @@
 
             <div class="mt-5 grid grid-cols-2 gap-3">
               <div class="metric rounded-2xl p-4">
-                <div class="text-[11px] uppercase tracking-[0.14em] muted">Posts</div>
-                <div class="mt-2 text-xl font-semibold">36</div>
+                <div class="text-[11px] uppercase tracking-[0.14em] muted">Active</div>
+                <div id="dashboard-active-posts-count" class="mt-2 text-xl font-semibold">0</div>
               </div>
               <div class="metric rounded-2xl p-4">
-                <div class="text-[11px] uppercase tracking-[0.14em] muted">Media</div>
-                <div class="mt-2 text-xl font-semibold">84</div>
+                <div class="text-[11px] uppercase tracking-[0.14em] muted">Review</div>
+                <div id="dashboard-review-posts-count" class="mt-2 text-xl font-semibold">0</div>
               </div>
             </div>
           </section>

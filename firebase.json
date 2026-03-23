@@ -72,6 +72,13 @@
         }
       },
       {
+        "source": "/api/posts/delete",
+        "function": {
+          "functionId": "deletePost",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts",
         "function": {
           "functionId": "createPost",

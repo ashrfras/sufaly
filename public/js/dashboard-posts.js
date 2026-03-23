@@ -52,6 +52,8 @@
   const feedLightbox = document.getElementById("feed-lightbox");
   const feedLightboxClose = document.getElementById("feed-lightbox-close");
   const feedLightboxImage = document.getElementById("feed-lightbox-image");
+  const activePostsCount = document.getElementById("dashboard-active-posts-count");
+  const reviewPostsCount = document.getElementById("dashboard-review-posts-count");
 
   if (
     !composerTrigger ||
@@ -93,6 +95,11 @@
   let hasMorePosts = false;
   let nextPostsCursor = "";
   let lastFocusedElement = null;
+  const deletingPostIds = new Set();
+  const dashboardStats = {
+    activePosts: 0,
+    reviewPosts: 0
+  };
 
   function getLoginUrl() {
     return "/login?next=" + encodeURIComponent(window.location.pathname || "/dashboard");
@@ -187,6 +194,123 @@
     }
 
     feedStatus.classList.add("muted");
+  }
+
+  function normalizeCount(value) {
+    const parsedValue = Number(value);
+
+    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
+      return 0;
+    }
+
+    return Math.round(parsedValue);
+  }
+
+  function renderDashboardStats() {
+    if (activePostsCount) {
+      activePostsCount.textContent = String(dashboardStats.activePosts);
+    }
+
+    if (reviewPostsCount) {
+      reviewPostsCount.textContent = String(dashboardStats.reviewPosts);
+    }
+  }
+
+  function applyDashboardStats(stats) {
+    if (!stats || typeof stats !== "object") {
+      renderDashboardStats();
+      return;
+    }
+
+    dashboardStats.activePosts = normalizeCount(stats.active_posts);
+    dashboardStats.reviewPosts = normalizeCount(stats.review_posts);
+    renderDashboardStats();
+  }
+
+  function getReviewStatusValue(post) {
+    return typeof post.review_status === "string" ? post.review_status.trim().toLowerCase() : "";
+  }
+
+  function isPostActive(post) {
+    const reviewStatus = getReviewStatusValue(post);
+    return !!(post && (post.is_approved || reviewStatus === "approved"));
+  }
+
+  function isPostUnderReview(post) {
+    const reviewStatus = getReviewStatusValue(post);
+
+    return (
+      !isPostActive(post) &&
+      (reviewStatus === "" || reviewStatus === "pending" || reviewStatus === "in_review" || reviewStatus === "under_review")
+    );
+  }
+
+  function incrementDashboardStatsForPost(post) {
+    if (isPostActive(post)) {
+      dashboardStats.activePosts += 1;
+    } else if (isPostUnderReview(post)) {
+      dashboardStats.reviewPosts += 1;
+    }
+
+    renderDashboardStats();
+  }
+
+  function decrementDashboardStatsForPost(post) {
+    if (isPostActive(post)) {
+      dashboardStats.activePosts = Math.max(0, dashboardStats.activePosts - 1);
+    } else if (isPostUnderReview(post)) {
+      dashboardStats.reviewPosts = Math.max(0, dashboardStats.reviewPosts - 1);
+    }
+
+    renderDashboardStats();
+  }
+
+  function closePostMenu(menuRoot) {
+    if (!menuRoot) {
+      return;
+    }
+
+    const menuTrigger = menuRoot.querySelector("[data-post-menu-trigger]");
+    const menuPanel = menuRoot.querySelector("[data-post-menu-panel]");
+
+    if (menuPanel) {
+      menuPanel.dataset.open = "false";
+    }
+
+    if (menuTrigger) {
+      menuTrigger.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function closeAllPostMenus(exceptMenuRoot) {
+    Array.from(feedList.querySelectorAll("[data-post-menu]")).forEach((menuRoot) => {
+      if (menuRoot !== exceptMenuRoot) {
+        closePostMenu(menuRoot);
+      }
+    });
+  }
+
+  function hasOpenPostMenu() {
+    return !!feedList.querySelector('[data-post-menu-panel][data-open="true"]');
+  }
+
+  function togglePostMenu(menuRoot) {
+    if (!menuRoot) {
+      return;
+    }
+
+    const menuTrigger = menuRoot.querySelector("[data-post-menu-trigger]");
+    const menuPanel = menuRoot.querySelector("[data-post-menu-panel]");
+
+    if (!menuTrigger || !menuPanel) {
+      return;
+    }
+
+    const shouldOpen = menuPanel.dataset.open !== "true";
+    closeAllPostMenus(menuRoot);
+
+    menuPanel.dataset.open = shouldOpen ? "true" : "false";
+    menuTrigger.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
   }
 
   function syncFeedUi() {
@@ -411,9 +535,7 @@
   }
 
   function getReviewStatusConfig(post) {
-    const reviewStatus = typeof post.review_status === "string" ? post.review_status.toLowerCase() : "";
-
-    if (post.is_approved || reviewStatus === "approved") {
+    if (isPostActive(post)) {
       return {
         label: "Approved",
         badgeClassName: "text-emerald-300",
@@ -421,6 +543,8 @@
         summary: "Visible on your feed"
       };
     }
+
+    const reviewStatus = getReviewStatusValue(post);
 
     if (
       reviewStatus === "rejected" ||
@@ -533,8 +657,11 @@
     const displayModel = getDisplayModel(post.model);
     const safeCaption = escapeHtml(post.caption || "");
     const mediaCount = Number.isFinite(post.media_count) ? post.media_count : Array.isArray(post.media) ? post.media.length : 0;
+    const postId = typeof post.id === "string" ? post.id : "";
 
     article.className = "panel rounded-[28px] overflow-hidden";
+    article.dataset.postId = postId;
+    article.__postData = post;
     article.innerHTML = [
       '<div class="p-4 sm:p-5">',
       '<div class="flex items-start justify-between gap-3">',
@@ -547,9 +674,18 @@
       '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' + escapeHtml(getPostTimeLabel(post)) + "</div>",
       "</div>",
       "</div>",
-      '<span class="px-3 py-2 rounded-xl btn-soft text-sm ' + postStatus.badgeClassName + '">' +
-        escapeHtml(postStatus.label) +
-        "</span>",
+      '<div class="shrink-0">',
+      '<div class="relative" data-post-menu="true">',
+      '<button type="button" class="post-menu-trigger btn-soft" data-post-menu-trigger="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" aria-haspopup="menu" aria-expanded="false" aria-label="Open post actions">...</button>',
+      '<div class="post-menu-panel panel rounded-[20px] p-2" data-post-menu-panel="true" data-open="false" role="menu">',
+      '<button type="button" class="post-menu-item text-red-300" data-post-delete="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" role="menuitem">Delete</button>',
+      "</div>",
+      "</div>",
+      "</div>",
       "</div>",
       safeCaption ? '<p class="mt-4 text-sm sm:text-[15px] leading-7 soft">' + safeCaption + "</p>" : "",
       buildPostMediaMarkup(post),
@@ -579,6 +715,7 @@
     hasLoadedFeed = true;
     hasFeedError = false;
     feedList.prepend(postElement);
+    incrementDashboardStatsForPost(post);
     setFeedStatus("", "muted");
     syncFeedUi();
   }
@@ -678,6 +815,15 @@
     return apiRequest("/api/posts/list?" + params.toString());
   }
 
+  async function requestPostDeletion(postId) {
+    return apiRequest("/api/posts/delete", {
+      method: "POST",
+      body: JSON.stringify({
+        post_id: postId
+      })
+    });
+  }
+
   async function loadPosts(options) {
     const shouldAppend = !!(options && options.append);
 
@@ -695,6 +841,7 @@
       const posts = Array.isArray(result.posts) ? result.posts : [];
       const pagination = result.pagination || {};
       const fragment = document.createDocumentFragment();
+      applyDashboardStats(result.stats);
 
       if (!shouldAppend) {
         feedList.innerHTML = "";
@@ -730,6 +877,80 @@
     } finally {
       isFeedLoading = false;
       syncFeedUi();
+    }
+  }
+
+  function getDeleteConfirmationMessage(post) {
+    const caption = post && typeof post.caption === "string" ? post.caption.trim() : "";
+
+    if (caption) {
+      const preview = caption.length > 120 ? caption.slice(0, 117) + "..." : caption;
+      return 'Delete this post?\n\n"' + preview + '"\n\nThis action cannot be undone.';
+    }
+
+    return "Delete this post?\n\nThis action cannot be undone.";
+  }
+
+  function confirmPostDeletion(post) {
+    if (typeof window.confirm !== "function") {
+      return true;
+    }
+
+    return window.confirm(getDeleteConfirmationMessage(post));
+  }
+
+  async function deleteFeedPost(postId, article, deleteButton) {
+    if (!postId || !article || deletingPostIds.has(postId)) {
+      return;
+    }
+
+    if (!confirmPostDeletion(article.__postData)) {
+      closeAllPostMenus();
+      return;
+    }
+
+    deletingPostIds.add(postId);
+    closeAllPostMenus();
+
+    const originalDeleteLabel = deleteButton ? deleteButton.textContent : "";
+
+    if (deleteButton) {
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Deleting...";
+    }
+
+    try {
+      const result = await requestPostDeletion(postId);
+      decrementDashboardStatsForPost(article.__postData);
+      article.remove();
+      hasLoadedFeed = true;
+      hasFeedError = false;
+      setFeedStatus(result.message || "Post deleted.", "success");
+
+      if (!feedList.children.length && hasMorePosts) {
+        await loadPosts({append: true});
+        return;
+      }
+
+      syncFeedUi();
+    } catch (error) {
+      if (error && error.status === 401) {
+        document.body.classList.remove("composer-modal-open");
+        window.location.assign(getLoginUrl());
+        return;
+      }
+
+      setFeedStatus(
+        error && error.message ? error.message : "Unable to delete this post right now.",
+        "error"
+      );
+
+      if (deleteButton) {
+        deleteButton.disabled = false;
+        deleteButton.textContent = originalDeleteLabel;
+      }
+    } finally {
+      deletingPostIds.delete(postId);
     }
   }
 
@@ -857,6 +1078,23 @@
   });
 
   feedList.addEventListener("click", (event) => {
+    const deleteButton = event.target.closest("[data-post-delete]");
+
+    if (deleteButton && feedList.contains(deleteButton)) {
+      event.preventDefault();
+      const article = deleteButton.closest("article");
+      deleteFeedPost(deleteButton.dataset.postId || "", article, deleteButton);
+      return;
+    }
+
+    const menuTrigger = event.target.closest("[data-post-menu-trigger]");
+
+    if (menuTrigger && feedList.contains(menuTrigger)) {
+      event.preventDefault();
+      togglePostMenu(menuTrigger.closest("[data-post-menu]"));
+      return;
+    }
+
     const image = event.target.closest("[data-feed-image]");
 
     if (!image || !feedList.contains(image)) {
@@ -866,7 +1104,21 @@
     openFeedLightbox(image.dataset.imageSrc || image.getAttribute("src"), image.getAttribute("alt"));
   });
 
+  document.addEventListener("click", (event) => {
+    const menuRoot = event.target.closest("[data-post-menu]");
+
+    if (!menuRoot || !feedList.contains(menuRoot)) {
+      closeAllPostMenus();
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && hasOpenPostMenu()) {
+      event.preventDefault();
+      closeAllPostMenus();
+      return;
+    }
+
     if (event.key === "Escape" && isFeedLightboxOpen()) {
       event.preventDefault();
       closeFeedLightbox();
@@ -886,6 +1138,7 @@
   publishButton.addEventListener("click", submitPostForReview);
 
   setUploadType("photo");
+  renderDashboardStats();
   syncFeedUi();
   loadPosts();
 })();
