@@ -1,7 +1,7 @@
 const {submitJoinApplication} = require("./src/submitJoinApplication");
 const {getModelSession, loginModel, logoutModel} = require("./src/authRoutes");
 const {getCurrentModel, prepareProfileImageUpload} = require("./src/modelRoutes");
-const {createPost, deletePost, listPosts, preparePostUploads} = require("./src/postRoutes");
+const {createPost, deletePost, listAdminPosts, listPosts, preparePostUploads} = require("./src/postRoutes");
 
 exports.submitJoinApplication = submitJoinApplication;
 exports.loginModel = loginModel;
@@ -10,6 +10,7 @@ exports.logoutModel = logoutModel;
 exports.getCurrentModel = getCurrentModel;
 exports.prepareProfileImageUpload = prepareProfileImageUpload;
 exports.preparePostUploads = preparePostUploads;
+exports.listAdminPosts = listAdminPosts;
 exports.listPosts = listPosts;
 exports.createPost = createPost;
 exports.deletePost = deletePost;

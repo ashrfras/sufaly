@@ -39,6 +39,10 @@ function parseLoginPayload(req) {
   };
 }
 
+function isAdminRedirectPath(pathname) {
+  return pathname === "/admin";
+}
+
 function sendError(res, req, error) {
   const statusCode = error instanceof HttpError ? error.statusCode : 500;
   const message = error instanceof HttpError ? error.message : "Unexpected server error.";
@@ -68,6 +72,11 @@ const loginModel = functions.region("us-central1").https.onRequest(async (req, r
     ensureJsonRequest(req);
     const payload = parseLoginPayload(req);
     const model = await findApprovedModelByCredentials(payload.email, payload.password);
+
+    if (isAdminRedirectPath(payload.nextPath) && model.is_admin !== true) {
+      throw new HttpError(403, "Admin access is required for this page.");
+    }
+
     const session = await createModelSession(req, res, model, payload.rememberSession);
 
     setNoStore(res);
@@ -80,6 +89,7 @@ const loginModel = functions.region("us-central1").https.onRequest(async (req, r
         email: model.email,
         full_legal_name: model.full_legal_name,
         stage_name: model.stage_name,
+        is_admin: model.is_admin === true,
         handle: model.handle,
         initials: model.initials
       }

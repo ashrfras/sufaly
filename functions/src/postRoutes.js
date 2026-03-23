@@ -5,6 +5,7 @@ const {sanitizeMultiline, sanitizeSingleLine, sendJson} = require("./utils");
 const {
   HttpError,
   clearSessionCookie,
+  requireAdminModelAuth,
   requireModelAuth,
   setNoStore
 } = require("./auth");
@@ -394,6 +395,7 @@ function buildModelSnapshot(model) {
     email: model.email,
     full_legal_name: model.full_legal_name,
     stage_name: model.stage_name,
+    profile_image_url: model.profile_image_url,
     handle: model.handle,
     initials: model.initials
   };
@@ -511,22 +513,26 @@ async function resolvePostsCursorSnapshot(postCollection, cursor, modelId) {
 
   const cursorData = cursorSnapshot.data() || {};
 
-  if (cursorData.model_id !== modelId) {
+  if (modelId && cursorData.model_id !== modelId) {
     throw new HttpError(403, "Cursor does not belong to the current model.");
   }
 
   return cursorSnapshot;
 }
 
-async function listVisiblePostsPage(postCollection, modelId, limit, cursorSnapshot) {
+async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, options) {
+  const modelId = options && typeof options.modelId === "string" ? options.modelId : "";
   const visibleDocuments = [];
   let pageCursorSnapshot = cursorSnapshot || null;
 
   while (visibleDocuments.length < limit + 1) {
-    let query = postCollection
-      .where("model_id", "==", modelId)
-      .orderBy("created_at", "desc")
-      .limit(limit + 1);
+    let query = postCollection;
+
+    if (modelId) {
+      query = query.where("model_id", "==", modelId);
+    }
+
+    query = query.orderBy("created_at", "desc").limit(limit + 1);
 
     if (pageCursorSnapshot) {
       query = query.startAfter(pageCursorSnapshot);
@@ -709,7 +715,9 @@ const listPosts = functions.region("us-central1").https.onRequest(async (req, re
     const cursorSnapshot = await resolvePostsCursorSnapshot(postCollection, cursor, authenticated.model.id);
 
     const [pageDocuments, stats] = await Promise.all([
-      listVisiblePostsPage(postCollection, authenticated.model.id, limit, cursorSnapshot),
+      listVisiblePostsPage(postCollection, limit, cursorSnapshot, {
+        modelId: authenticated.model.id
+      }),
       getPostDashboardStats(postCollection, authenticated.model.id)
     ]);
     const hasMore = pageDocuments.length > limit;
@@ -732,6 +740,48 @@ const listPosts = functions.region("us-central1").https.onRequest(async (req, re
     });
   } catch (error) {
     console.error("Failed to list posts", error);
+    sendError(res, req, error);
+  }
+});
+
+const listAdminPosts = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "GET") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    await requireAdminModelAuth(req);
+    const {limit, cursor} = parseListPostsQuery(req);
+    const postCollection = getDb().collection(POST_COLLECTION);
+    const cursorSnapshot = await resolvePostsCursorSnapshot(postCollection, cursor, "");
+    const pageDocuments = await listVisiblePostsPage(postCollection, limit, cursorSnapshot);
+    const hasMore = pageDocuments.length > limit;
+    const visiblePageDocuments = hasMore ? pageDocuments.slice(0, limit) : pageDocuments;
+    const posts = visiblePageDocuments.map(normalizeStoredPost);
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      posts,
+      pagination: {
+        limit,
+        has_more: hasMore,
+        next_cursor:
+          hasMore && visiblePageDocuments.length ?
+            visiblePageDocuments[visiblePageDocuments.length - 1].id :
+            ""
+      }
+    });
+  } catch (error) {
+    console.error("Failed to list admin posts", error);
     sendError(res, req, error);
   }
 });
@@ -894,6 +944,7 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 module.exports = {
   createPost,
   deletePost,
+  listAdminPosts,
   listPosts,
   preparePostUploads
 };

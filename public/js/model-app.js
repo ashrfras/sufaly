@@ -1,7 +1,7 @@
 (function() {
   const body = document.body;
   const logoutButtons = document.querySelectorAll("[data-logout]");
-  const protectedPages = new Set(["dashboard", "payouts", "settings"]);
+  const protectedPages = new Set(["dashboard", "admin", "payouts", "settings"]);
   const page = body ? body.dataset.appPage || "" : "";
 
   if (!body) {
@@ -114,6 +114,12 @@
 
     try {
       const model = await fetchCurrentModel();
+
+      if (body.dataset.requiresAdmin === "true" && model.is_admin !== true) {
+        window.location.replace(getLoginUrl());
+        return;
+      }
+
       applyModelBindings(model);
     } catch (error) {
       window.location.replace(getLoginUrl());

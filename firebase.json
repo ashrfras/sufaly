@@ -79,6 +79,13 @@
         }
       },
       {
+        "source": "/api/posts/admin-list",
+        "function": {
+          "functionId": "listAdminPosts",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/delete",
         "function": {
           "functionId": "deletePost",

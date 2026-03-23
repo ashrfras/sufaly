@@ -7,7 +7,7 @@
 
   const errorBox = document.querySelector("[data-login-error]");
   const submitButton = document.querySelector("[data-login-submit]");
-  const allowedNextPaths = new Set(["/dashboard", "/payouts", "/settings"]);
+  const allowedNextPaths = new Set(["/dashboard", "/admin", "/payouts", "/settings"]);
 
   function getNextPath() {
     const searchParams = new URLSearchParams(window.location.search);
@@ -35,6 +35,10 @@
     errorBox.textContent = message;
   }
 
+  function requiresAdmin(pathname) {
+    return pathname === "/admin";
+  }
+
   async function redirectIfAuthenticated() {
     try {
       const response = await fetch("/api/auth/session", {
@@ -45,6 +49,13 @@
       });
 
       if (response.ok) {
+        const payload = await response.json().catch(() => ({}));
+
+        if (requiresAdmin(getNextPath()) && (!payload.model || payload.model.is_admin !== true)) {
+          setError("This account does not have admin access.");
+          return;
+        }
+
         window.location.replace(getNextPath());
       }
     } catch (error) {
@@ -94,6 +105,12 @@
 
       if (!sessionResponse.ok) {
         throw new Error("Sign-in succeeded, but the browser did not keep the session.");
+      }
+
+      const sessionPayload = await sessionResponse.json().catch(() => ({}));
+
+      if (requiresAdmin(getNextPath()) && (!sessionPayload.model || sessionPayload.model.is_admin !== true)) {
+        throw new Error("This account does not have admin access.");
       }
 
       window.location.assign(payload.redirect_to || "/dashboard");

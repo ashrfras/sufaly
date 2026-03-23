@@ -8,6 +8,7 @@ const DEFAULT_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 const REMEMBER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const ALLOWED_REDIRECT_PATHS = new Set([
   "/dashboard",
+  "/admin",
   "/payouts",
   "/settings"
 ]);
@@ -223,6 +224,7 @@ function normalizeModelDocument(documentSnapshot) {
     profile_image_url:
       typeof data.profile_image_url === "string" ? data.profile_image_url.trim() : "",
     is_approved: data.is_approved === true,
+    is_admin: data.is_admin === true,
     handle: buildHandle(data),
     initials: buildInitials(data)
   };
@@ -371,6 +373,16 @@ async function requireModelAuth(req) {
   return authenticated;
 }
 
+async function requireAdminModelAuth(req) {
+  const authenticated = await requireModelAuth(req);
+
+  if (!authenticated.model || authenticated.model.is_admin !== true) {
+    throw new HttpError(403, "Admin access is required.");
+  }
+
+  return authenticated;
+}
+
 function resolvePostLoginPath(rawValue) {
   if (typeof rawValue !== "string") {
     return "/dashboard";
@@ -392,6 +404,7 @@ module.exports = {
   findApprovedModelByCredentials,
   getAuthenticatedModel,
   normalizeModelDocument,
+  requireAdminModelAuth,
   requireModelAuth,
   resolvePostLoginPath,
   revokeCurrentSession,
