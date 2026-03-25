@@ -26,6 +26,7 @@ const DEFAULT_POST_PAGE_SIZE = 6;
 const MAX_POST_PAGE_SIZE = 12;
 const SIGNED_UPLOAD_TTL_MS = 1000 * 60 * 15;
 const DOWNLOAD_URL_BASE = "https://firebasestorage.googleapis.com/v0/b/";
+const POST_LIKE_EARNING_RATE = 0.1;
 
 const MIME_EXTENSION_MAP = {
   "image/jpeg": ".jpg",
@@ -594,6 +595,13 @@ function normalizeAmountMetric(value) {
   return Math.round(value * 100) / 100;
 }
 
+function calculatePostEarningsAmount(likeCount, tipsAmount) {
+  const normalizedLikeCount = normalizeCountMetric(likeCount);
+  const normalizedTipsAmount = normalizeAmountMetric(tipsAmount);
+
+  return normalizeAmountMetric(normalizedTipsAmount + (normalizedLikeCount * POST_LIKE_EARNING_RATE));
+}
+
 function extractStoredPostMetrics(data) {
   const sources = [data];
 
@@ -601,35 +609,23 @@ function extractStoredPostMetrics(data) {
     sources.push(data.metrics);
   }
 
-  return {
-    like_count: normalizeCountMetric(
-      readMetricValue(sources, ["like_count", "likes_count", "likeCount", "likesCount", "likes"], {
-        arrayMode: "count"
-      })
-    ),
-    tips_amount: normalizeAmountMetric(
-      readMetricValue(
-        sources,
-        ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
-        {arrayMode: "sum"}
-      )
-    ),
-    earnings_amount: normalizeAmountMetric(
-      readMetricValue(
-        sources,
-        [
-          "earnings_amount",
-          "earnings_total",
-          "total_earnings",
-          "post_earnings",
-          "earningsAmount",
-          "earningsTotal",
-          "earnings",
-          "revenue"
-        ],
-        {arrayMode: "sum"}
-      )
+  const likeCount = normalizeCountMetric(
+    readMetricValue(sources, ["like_count", "likes_count", "likeCount", "likesCount", "likes"], {
+      arrayMode: "count"
+    })
+  );
+  const tipsAmount = normalizeAmountMetric(
+    readMetricValue(
+      sources,
+      ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
+      {arrayMode: "sum"}
     )
+  );
+
+  return {
+    like_count: likeCount,
+    tips_amount: tipsAmount,
+    earnings_amount: calculatePostEarningsAmount(likeCount, tipsAmount)
   };
 }
 
@@ -1045,11 +1041,14 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
         throw new HttpError(409, "Post owner could not be determined.");
       }
 
-      const nextLikeCount = extractStoredPostMetrics(postData).like_count + 1;
+      const currentMetrics = extractStoredPostMetrics(postData);
+      const nextLikeCount = currentMetrics.like_count + 1;
+      const nextEarningsAmount = calculatePostEarningsAmount(nextLikeCount, currentMetrics.tips_amount);
 
       transaction.set(postReference, {
         like_count: nextLikeCount,
         likes_count: nextLikeCount,
+        earnings_amount: nextEarningsAmount,
         updated_at: FieldValue.serverTimestamp()
       }, {merge: true});
 
@@ -1071,6 +1070,7 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
       });
 
       return {
+        nextEarningsAmount,
         nextLikeCount
       };
     });
@@ -1081,6 +1081,7 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
       id: postId,
       like_count: transactionResult.nextLikeCount,
       likes_count: transactionResult.nextLikeCount,
+      earnings_amount: transactionResult.nextEarningsAmount,
       notification_id: notificationReference.id,
       message: "Post liked."
     });
@@ -1136,10 +1137,13 @@ const adminTipPost = functions.region("us-central1").https.onRequest(async (req,
         throw new HttpError(409, "Post owner could not be determined.");
       }
 
-      const nextTipsAmount = Math.round((extractStoredPostMetrics(postData).tips_amount + amount) * 100) / 100;
+      const currentMetrics = extractStoredPostMetrics(postData);
+      const nextTipsAmount = Math.round((currentMetrics.tips_amount + amount) * 100) / 100;
+      const nextEarningsAmount = calculatePostEarningsAmount(currentMetrics.like_count, nextTipsAmount);
 
       transaction.set(postReference, {
         tips_amount: nextTipsAmount,
+        earnings_amount: nextEarningsAmount,
         updated_at: FieldValue.serverTimestamp()
       }, {merge: true});
 
@@ -1162,6 +1166,7 @@ const adminTipPost = functions.region("us-central1").https.onRequest(async (req,
 
       return {
         amount,
+        nextEarningsAmount,
         nextTipsAmount
       };
     });
@@ -1172,6 +1177,7 @@ const adminTipPost = functions.region("us-central1").https.onRequest(async (req,
       id: postId,
       tip_amount: transactionResult.amount,
       tips_amount: transactionResult.nextTipsAmount,
+      earnings_amount: transactionResult.nextEarningsAmount,
       notification_id: notificationReference.id,
       message: "Tip saved."
     });
@@ -1251,7 +1257,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       like_count: 0,
       likes_count: 0,
       tips_amount: 0,
-      earnings_amount: 0,
+      earnings_amount: calculatePostEarningsAmount(0, 0),
       review_status: "pending",
       is_approved: false,
       is_appoved: false,
@@ -1275,7 +1281,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
         like_count: 0,
         likes_count: 0,
         tips_amount: 0,
-        earnings_amount: 0,
+        earnings_amount: calculatePostEarningsAmount(0, 0),
         review_status: "pending",
         model: modelSnapshot
       }

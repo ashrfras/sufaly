@@ -37,8 +37,9 @@
     return;
   }
 
-  const {createPostCard} = postFeed;
+  const {calculatePostEarningsAmount: sharedCalculatePostEarningsAmount, createPostCard} = postFeed;
   const POSTS_PAGE_SIZE = 6;
+  const POST_LIKE_EARNING_RATE = 0.1;
   const loadMoreButtonDefaultText = loadMoreButton.textContent.trim();
   const tipSubmitButtonDefaultText = tipSubmitButton.textContent.trim();
   const currencyFormatter = new Intl.NumberFormat("en-US", {
@@ -199,6 +200,17 @@
     return currencyFormatter.format(Math.round(parsedValue * 100) / 100);
   }
 
+  function calculatePostEarningsAmount(likeCount, tipsAmount) {
+    if (typeof sharedCalculatePostEarningsAmount === "function") {
+      return sharedCalculatePostEarningsAmount(likeCount, tipsAmount);
+    }
+
+    const normalizedLikeCount = Math.max(0, Math.round(Number(likeCount) || 0));
+    const normalizedTipsAmount = Math.max(0, Math.round((Number(tipsAmount) || 0) * 100) / 100);
+
+    return Math.round((normalizedTipsAmount + (normalizedLikeCount * POST_LIKE_EARNING_RATE)) * 100) / 100;
+  }
+
   function setTipStatus(message, tone) {
     tipStatus.textContent = message || "";
     tipStatus.classList.remove("text-red-300", "gold", "muted");
@@ -337,6 +349,46 @@
     tipButton.setAttribute("aria-busy", isBusy ? "true" : "false");
   }
 
+  function getArticlePostData(article) {
+    if (!article.__postData || typeof article.__postData !== "object") {
+      article.__postData = {};
+    }
+
+    return article.__postData;
+  }
+
+  function applyUpdatedEarningsAmount(article, nextEarningsAmount) {
+    if (!article) {
+      return;
+    }
+
+    const earningsAmountNode = article.querySelector("[data-post-earnings-amount]");
+
+    if (earningsAmountNode) {
+      earningsAmountNode.textContent = formatCurrency(nextEarningsAmount);
+    }
+
+    getArticlePostData(article).earnings_amount = nextEarningsAmount;
+  }
+
+  function syncArticleEarningsAmount(article) {
+    if (!article) {
+      return;
+    }
+
+    const postData = getArticlePostData(article);
+    const nextLikeCount = Number(postData.likes_count ?? postData.like_count);
+    const nextTipsAmount = Number(postData.tips_amount);
+
+    applyUpdatedEarningsAmount(
+      article,
+      calculatePostEarningsAmount(
+        Number.isFinite(nextLikeCount) ? nextLikeCount : 0,
+        Number.isFinite(nextTipsAmount) ? nextTipsAmount : 0
+      )
+    );
+  }
+
   function applyUpdatedLikeCount(article, nextLikeCount) {
     if (!article) {
       return;
@@ -348,12 +400,10 @@
       likeCountNode.textContent = formatCount(nextLikeCount);
     }
 
-    if (!article.__postData || typeof article.__postData !== "object") {
-      article.__postData = {};
-    }
-
-    article.__postData.like_count = nextLikeCount;
-    article.__postData.likes_count = nextLikeCount;
+    const postData = getArticlePostData(article);
+    postData.like_count = nextLikeCount;
+    postData.likes_count = nextLikeCount;
+    syncArticleEarningsAmount(article);
   }
 
   function applyUpdatedTipsAmount(article, nextTipsAmount) {
@@ -367,11 +417,8 @@
       tipsAmountNode.textContent = formatCurrency(nextTipsAmount);
     }
 
-    if (!article.__postData || typeof article.__postData !== "object") {
-      article.__postData = {};
-    }
-
-    article.__postData.tips_amount = nextTipsAmount;
+    getArticlePostData(article).tips_amount = nextTipsAmount;
+    syncArticleEarningsAmount(article);
   }
 
   async function likeFeedPost(postId, article) {

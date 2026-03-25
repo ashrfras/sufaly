@@ -1,4 +1,6 @@
 (function() {
+  const POST_LIKE_EARNING_RATE = 0.1;
+
   function escapeHtml(value) {
     return String(value)
       .replace(/&/g, "&amp;")
@@ -235,23 +237,15 @@
     return tipsAmount > 0 ? Math.round(tipsAmount * 100) / 100 : 0;
   }
 
-  function getPostEarningsAmount(post) {
-    const earningsAmount = getPostMetricValue(
-      post,
-      [
-        "earnings_amount",
-        "earnings_total",
-        "total_earnings",
-        "post_earnings",
-        "earningsAmount",
-        "earningsTotal",
-        "earnings",
-        "revenue"
-      ],
-      {arrayMode: "sum"}
-    );
+  function calculatePostEarningsAmount(likeCount, tipsAmount) {
+    const normalizedLikeCount = Math.max(0, Math.round(Number(likeCount) || 0));
+    const normalizedTipsAmount = Math.max(0, Math.round((Number(tipsAmount) || 0) * 100) / 100);
 
-    return earningsAmount > 0 ? Math.round(earningsAmount * 100) / 100 : 0;
+    return Math.round((normalizedTipsAmount + (normalizedLikeCount * POST_LIKE_EARNING_RATE)) * 100) / 100;
+  }
+
+  function getPostEarningsAmount(post) {
+    return calculatePostEarningsAmount(getPostLikeCount(post), getPostTipsAmount(post));
   }
 
   function formatCount(value) {
@@ -327,7 +321,7 @@
     return [
       '<span class="px-3 py-2 rounded-full metric inline-flex items-center gap-2">',
       '<span class="font-medium">Earnings</span>',
-      '<span class="gold" style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
+      '<span class="gold" data-post-earnings-amount="true" style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
       "</span>"
     ].join("");
   }
@@ -473,6 +467,7 @@
   }
 
   window.__SUFALY_POST_FEED__ = {
+    calculatePostEarningsAmount,
     createPostCard,
     escapeHtml,
     getDisplayModel,
