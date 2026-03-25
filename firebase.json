@@ -65,6 +65,20 @@
         }
       },
       {
+        "source": "/api/notifications/open",
+        "function": {
+          "functionId": "markNotificationsOpened",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/notifications",
+        "function": {
+          "functionId": "listNotifications",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/upload-urls",
         "function": {
           "functionId": "preparePostUploads",

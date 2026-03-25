@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sufaly Notifications</title>
+  <meta name="description" content="Creator notifications and recent activity." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root{
+      --bg:#19171D;
+      --panel:#1D1A22;
+      --panel-2:#211E27;
+      --line:rgba(196,144,73,.12);
+      --line-strong:rgba(196,144,73,.22);
+      --gold:#C49049;
+      --text:#F5F1E8;
+      --muted:#AAA2AF;
+      --soft:#D8D1C6;
+    }
+
+    html, body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:'Poppins',sans-serif;
+    }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+    }
+
+    .panel-2{
+      background:var(--panel-2);
+      border:1px solid var(--line);
+    }
+
+    .gold{ color:var(--gold); }
+    .soft{ color:var(--soft); }
+    .muted{ color:var(--muted); }
+    .line{ border-color:var(--line); }
+    .line-strong{ border-color:var(--line-strong); }
+
+    .btn-gold{
+      background:var(--gold);
+      color:#16131A;
+      border:1px solid var(--gold);
+      transition:.18s ease;
+    }
+
+    .btn-gold:hover{
+      transform:translateY(-1px);
+      filter:brightness(1.03);
+    }
+
+    .btn-soft{
+      background:rgba(255,255,255,.02);
+      border:1px solid var(--line);
+      color:var(--text);
+      transition:.18s ease;
+    }
+
+    .btn-soft:hover{
+      background:rgba(255,255,255,.035);
+      border-color:var(--line-strong);
+    }
+
+    .btn-soft[aria-current="page"]{
+      background:rgba(196,144,73,.12);
+      border-color:var(--line-strong);
+      color:var(--gold);
+      box-shadow:inset 0 0 0 1px rgba(196,144,73,.08);
+    }
+
+    .avatar-ring{
+      border:1px solid var(--line-strong);
+      background:rgba(255,255,255,.03);
+    }
+
+    .metric{
+      background:rgba(255,255,255,.018);
+      border:1px solid var(--line);
+    }
+  </style>
+</head>
+<body class="min-h-screen" data-app-page="notifs">
+  <div class="min-h-screen pb-24 md:pb-8">
+    <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="h-[72px] flex items-center justify-between gap-4">
+          <a href="/dashboard" class="flex items-center gap-3 min-w-0" style="color:inherit;text-decoration:none">
+            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.png" alt="Sufaly logo" class="w-full h-full object-contain p-1" />
+            </div>
+            <div class="min-w-0">
+              <div class="font-semibold tracking-[0.02em]">Sufaly</div>
+              <div class="text-[11px] uppercase tracking-[0.16em] muted">Notifications</div>
+            </div>
+          </a>
+
+          <div class="flex items-center gap-2">
+            <nav class="hidden md:flex items-center gap-2">
+              <a href="/dashboard" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Dashboard</a>
+              <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
+              <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
+            </nav>
+            <a
+              href="/notifs"
+              data-notifications-link
+              aria-current="page"
+              aria-label="Notifications"
+              class="relative h-11 w-11 rounded-xl btn-soft inline-flex items-center justify-center"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
+                <path d="M9 17a3 3 0 0 0 6 0" />
+              </svg>
+              <span data-notifications-badge class="hidden absolute -top-1.5 -right-1.5 min-w-[1.3rem] h-5 px-1 rounded-full bg-[color:var(--gold)] text-[#16131A] text-[11px] font-semibold items-center justify-center">0</span>
+            </a>
+            <button type="button" data-logout class="md:hidden px-4 py-2 rounded-xl btn-soft text-sm font-medium">Logout</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+      <section class="panel rounded-[28px] p-5 sm:p-6">
+        <p class="text-sm muted" data-notifs-status aria-live="polite"></p>
+
+        <div class="space-y-3" data-notifs-list></div>
+
+        <section data-notifs-empty class="hidden panel-2 rounded-[24px] p-6 text-center">
+          <div class="text-lg font-semibold">No notifications</div>
+        </section>
+      </section>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t line bg-[rgba(25,23,29,.94)] backdrop-blur-xl">
+      <div class="grid grid-cols-3 gap-2 px-3 py-3">
+        <a href="/dashboard" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Dashboard
+        </a>
+        <a href="/payouts" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Payouts
+        </a>
+        <a href="/settings" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Settings
+        </a>
+      </div>
+    </nav>
+  </div>
+  <script src="/js/model-app.js"></script>
+  <script src="/js/notifs.js"></script>
+</body>
+</html>

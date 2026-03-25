@@ -352,6 +352,18 @@
               <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
               <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
             </nav>
+            <a
+              href="/notifs"
+              data-notifications-link
+              aria-label="Notifications"
+              class="relative h-11 w-11 rounded-xl btn-soft inline-flex items-center justify-center"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
+                <path d="M9 17a3 3 0 0 0 6 0" />
+              </svg>
+              <span data-notifications-badge class="hidden absolute -top-1.5 -right-1.5 min-w-[1.3rem] h-5 px-1 rounded-full bg-[color:var(--gold)] text-[#16131A] text-[11px] font-semibold items-center justify-center">0</span>
+            </a>
             <button type="button" data-logout class="md:hidden px-4 py-2 rounded-xl btn-soft text-sm font-medium">Logout</button>
           </div>
         </div>

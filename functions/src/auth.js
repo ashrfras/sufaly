@@ -9,6 +9,7 @@ const REMEMBER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const ALLOWED_REDIRECT_PATHS = new Set([
   "/dashboard",
   "/admin",
+  "/notifs",
   "/payouts",
   "/settings"
 ]);

@@ -1,7 +1,9 @@
 (function() {
   const body = document.body;
   const logoutButtons = document.querySelectorAll("[data-logout]");
-  const protectedPages = new Set(["dashboard", "admin", "payouts", "settings"]);
+  const notificationLinks = document.querySelectorAll("[data-notifications-link]");
+  const notificationBadges = document.querySelectorAll("[data-notifications-badge]");
+  const protectedPages = new Set(["dashboard", "admin", "notifs", "payouts", "settings"]);
   const page = body ? body.dataset.appPage || "" : "";
 
   if (!body) {
@@ -86,6 +88,82 @@
     return payload.model || {};
   }
 
+  function formatNotificationCount(count) {
+    if (!Number.isFinite(count) || count <= 0) {
+      return "";
+    }
+
+    if (count > 99) {
+      return "99+";
+    }
+
+    return String(count);
+  }
+
+  function setNotificationCount(count) {
+    const normalizedCount = Number.isFinite(count) && count > 0 ? Math.round(count) : 0;
+    const label = formatNotificationCount(normalizedCount);
+
+    notificationLinks.forEach((link) => {
+      link.setAttribute(
+        "aria-label",
+        normalizedCount > 0 ? label + " new notifications" : "Notifications"
+      );
+      link.setAttribute(
+        "title",
+        normalizedCount > 0 ? label + " new notifications" : "Notifications"
+      );
+    });
+
+    notificationBadges.forEach((badge) => {
+      badge.textContent = label;
+
+      if (label) {
+        badge.classList.remove("hidden");
+        badge.classList.add("inline-flex");
+        return;
+      }
+
+      badge.classList.add("hidden");
+      badge.classList.remove("inline-flex");
+    });
+  }
+
+  async function fetchNotificationSummary() {
+    const response = await fetch("/api/notifications?summary=1", {
+      credentials: "include",
+      headers: {
+        "Accept": "application/json"
+      }
+    });
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const error = new Error(payload.error || "Unable to load notifications.");
+      error.status = response.status;
+      throw error;
+    }
+
+    return payload;
+  }
+
+  async function refreshNotificationSummary() {
+    if (!notificationLinks.length || page === "admin" || page === "notifs") {
+      return;
+    }
+
+    try {
+      const payload = await fetchNotificationSummary();
+      setNotificationCount(payload.new_count || 0);
+    } catch (error) {
+      if (error && error.status === 401) {
+        return;
+      }
+
+      console.error("Notification summary failed", error);
+    }
+  }
+
   async function logout() {
     logoutButtons.forEach((button) => {
       button.disabled = true;
@@ -121,6 +199,7 @@
       }
 
       applyModelBindings(model);
+      await refreshNotificationSummary();
     } catch (error) {
       window.location.replace(getLoginUrl());
     }
@@ -131,7 +210,9 @@
   });
 
   window.__SUFALY_MODEL_APP__ = {
-    applyModelBindings
+    applyModelBindings,
+    refreshNotificationSummary,
+    setNotificationCount
   };
 
   bootstrapProtectedPage();
