@@ -7,6 +7,14 @@
   const feedLightbox = document.getElementById("feed-lightbox");
   const feedLightboxClose = document.getElementById("feed-lightbox-close");
   const feedLightboxImage = document.getElementById("feed-lightbox-image");
+  const tipModal = document.getElementById("tip-modal");
+  const tipModalClose = document.getElementById("tip-modal-close");
+  const tipCancelButton = document.getElementById("tip-cancel");
+  const tipForm = document.getElementById("tip-form");
+  const tipPostIdInput = document.getElementById("tip-post-id");
+  const tipAmountInput = document.getElementById("tip-amount");
+  const tipSubmitButton = document.getElementById("tip-submit");
+  const tipStatus = document.getElementById("tip-status");
 
   if (
     !postFeed ||
@@ -16,7 +24,15 @@
     !loadMoreButton ||
     !feedLightbox ||
     !feedLightboxClose ||
-    !feedLightboxImage
+    !feedLightboxImage ||
+    !tipModal ||
+    !tipModalClose ||
+    !tipCancelButton ||
+    !tipForm ||
+    !tipPostIdInput ||
+    !tipAmountInput ||
+    !tipSubmitButton ||
+    !tipStatus
   ) {
     return;
   }
@@ -24,12 +40,23 @@
   const {createPostCard} = postFeed;
   const POSTS_PAGE_SIZE = 6;
   const loadMoreButtonDefaultText = loadMoreButton.textContent.trim();
+  const tipSubmitButtonDefaultText = tipSubmitButton.textContent.trim();
+  const currencyFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  const likingPostIds = new Set();
   let isFeedLoading = false;
   let hasLoadedFeed = false;
   let hasFeedError = false;
   let hasMorePosts = false;
   let nextPostsCursor = "";
   let hasBootstrappedFeed = false;
+  let isTipSubmitting = false;
+  let activeTipArticle = null;
+  let activeTipTrigger = null;
 
   function getLoginUrl() {
     return "/login?next=" + encodeURIComponent(window.location.pathname || "/admin");
@@ -133,8 +160,144 @@
     return apiRequest("/api/posts/admin-list?" + params.toString());
   }
 
+  async function requestPostLike(postId) {
+    return apiRequest("/api/posts/admin-like", {
+      method: "POST",
+      body: JSON.stringify({
+        post_id: postId
+      })
+    });
+  }
+
+  async function requestPostTip(postId, amount) {
+    return apiRequest("/api/posts/admin-tip", {
+      method: "POST",
+      body: JSON.stringify({
+        post_id: postId,
+        amount
+      })
+    });
+  }
+
+  function formatCount(value) {
+    const parsedValue = Number(value);
+
+    if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+      return "0";
+    }
+
+    return Math.round(parsedValue).toLocaleString("en-US");
+  }
+
+  function formatCurrency(value) {
+    const parsedValue = Number(value);
+
+    if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+      return currencyFormatter.format(0);
+    }
+
+    return currencyFormatter.format(Math.round(parsedValue * 100) / 100);
+  }
+
+  function setTipStatus(message, tone) {
+    tipStatus.textContent = message || "";
+    tipStatus.classList.remove("text-red-300", "gold", "muted");
+
+    if (tone === "error") {
+      tipStatus.classList.add("text-red-300");
+      return;
+    }
+
+    if (tone === "success") {
+      tipStatus.classList.add("gold");
+      return;
+    }
+
+    tipStatus.classList.add("muted");
+  }
+
+  function isTipModalOpen() {
+    return tipModal.dataset.open === "true";
+  }
+
+  function setTipSubmitState(isBusy) {
+    isTipSubmitting = isBusy;
+    tipSubmitButton.disabled = isBusy;
+    tipCancelButton.disabled = isBusy;
+    tipModalClose.disabled = isBusy;
+    tipAmountInput.disabled = isBusy;
+    tipPostIdInput.disabled = isBusy;
+    tipSubmitButton.textContent = isBusy ? "Saving..." : tipSubmitButtonDefaultText;
+  }
+
+  function openTipModal(postId, article, triggerButton) {
+    if (!postId || !article || isTipSubmitting) {
+      return;
+    }
+
+    activeTipArticle = article;
+    activeTipTrigger = triggerButton instanceof HTMLElement ? triggerButton : null;
+    tipPostIdInput.value = postId;
+    tipAmountInput.value = "";
+    setTipStatus("", "muted");
+    tipModal.dataset.open = "true";
+    tipModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("tip-modal-open");
+
+    window.setTimeout(() => {
+      tipAmountInput.focus();
+      tipAmountInput.select();
+    }, 40);
+  }
+
+  function closeTipModal(options) {
+    if (!isTipModalOpen() || isTipSubmitting) {
+      return;
+    }
+
+    const shouldRestoreFocus = !options || options.restoreFocus !== false;
+    const previousTrigger = activeTipTrigger;
+
+    tipModal.dataset.open = "false";
+    tipModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("tip-modal-open");
+    tipPostIdInput.value = "";
+    tipAmountInput.value = "";
+    setTipStatus("", "muted");
+    activeTipArticle = null;
+    activeTipTrigger = null;
+
+    if (shouldRestoreFocus && previousTrigger && typeof previousTrigger.focus === "function") {
+      previousTrigger.focus();
+    }
+  }
+
+  function parseTipAmount(rawValue) {
+    const normalizedValue =
+      typeof rawValue === "string" ? rawValue.trim().replace(/,/g, "") : "";
+
+    if (!normalizedValue) {
+      throw new Error("Enter a tip amount.");
+    }
+
+    if (!/^\d+(\.\d{1,2})?$/.test(normalizedValue)) {
+      throw new Error("Tip amount must be a valid number with up to 2 decimals.");
+    }
+
+    const parsedValue = Number(normalizedValue);
+
+    if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+      throw new Error("Tip amount must be greater than zero.");
+    }
+
+    return Math.round(parsedValue * 100) / 100;
+  }
+
   function createPostElement(post) {
-    const article = createPostCard(post);
+    const article = createPostCard(post, {
+      enableAdminLikes: true,
+      enableAdminTips: true
+    });
 
     if (!article) {
       return null;
@@ -142,6 +305,162 @@
 
     article.__postData = post;
     return article;
+  }
+
+  function setLikeButtonBusy(article, isBusy) {
+    if (!article) {
+      return;
+    }
+
+    const likeButton = article.querySelector("[data-admin-post-like]");
+
+    if (!likeButton) {
+      return;
+    }
+
+    likeButton.disabled = isBusy;
+    likeButton.setAttribute("aria-busy", isBusy ? "true" : "false");
+  }
+
+  function setTipButtonBusy(article, isBusy) {
+    if (!article) {
+      return;
+    }
+
+    const tipButton = article.querySelector("[data-admin-post-tip]");
+
+    if (!tipButton) {
+      return;
+    }
+
+    tipButton.disabled = isBusy;
+    tipButton.setAttribute("aria-busy", isBusy ? "true" : "false");
+  }
+
+  function applyUpdatedLikeCount(article, nextLikeCount) {
+    if (!article) {
+      return;
+    }
+
+    const likeCountNode = article.querySelector("[data-post-like-count]");
+
+    if (likeCountNode) {
+      likeCountNode.textContent = formatCount(nextLikeCount);
+    }
+
+    if (!article.__postData || typeof article.__postData !== "object") {
+      article.__postData = {};
+    }
+
+    article.__postData.like_count = nextLikeCount;
+    article.__postData.likes_count = nextLikeCount;
+  }
+
+  function applyUpdatedTipsAmount(article, nextTipsAmount) {
+    if (!article) {
+      return;
+    }
+
+    const tipsAmountNode = article.querySelector("[data-post-tips-amount]");
+
+    if (tipsAmountNode) {
+      tipsAmountNode.textContent = formatCurrency(nextTipsAmount);
+    }
+
+    if (!article.__postData || typeof article.__postData !== "object") {
+      article.__postData = {};
+    }
+
+    article.__postData.tips_amount = nextTipsAmount;
+  }
+
+  async function likeFeedPost(postId, article) {
+    if (!postId || !article || likingPostIds.has(postId)) {
+      return;
+    }
+
+    likingPostIds.add(postId);
+    setLikeButtonBusy(article, true);
+
+    try {
+      const result = await requestPostLike(postId);
+      const nextLikeCount = Number(result.likes_count);
+
+      applyUpdatedLikeCount(article, Number.isFinite(nextLikeCount) ? nextLikeCount : 0);
+      setFeedStatus("", "muted");
+    } catch (error) {
+      if (error && (error.status === 401 || error.status === 403)) {
+        window.location.assign(getLoginUrl());
+        return;
+      }
+
+      setFeedStatus(
+        error && error.message ? error.message : "Unable to like this post right now.",
+        "error"
+      );
+    } finally {
+      likingPostIds.delete(postId);
+      setLikeButtonBusy(article, false);
+    }
+  }
+
+  async function submitTip(event) {
+    event.preventDefault();
+
+    if (isTipSubmitting) {
+      return;
+    }
+
+    const postId = tipPostIdInput.value.trim();
+    const targetArticle = activeTipArticle;
+
+    if (!postId || !targetArticle) {
+      setTipStatus("Choose a post before saving a tip.", "error");
+      return;
+    }
+
+    let tipAmount;
+
+    try {
+      tipAmount = parseTipAmount(tipAmountInput.value);
+    } catch (error) {
+      setTipStatus(error && error.message ? error.message : "Enter a valid tip amount.", "error");
+      tipAmountInput.focus();
+      tipAmountInput.select();
+      return;
+    }
+
+    let shouldCloseModal = false;
+
+    setTipStatus("Saving tip...", "muted");
+    setTipSubmitState(true);
+    setTipButtonBusy(targetArticle, true);
+
+    try {
+      const result = await requestPostTip(postId, tipAmount);
+      const nextTipsAmount = Number(result.tips_amount);
+
+      applyUpdatedTipsAmount(targetArticle, Number.isFinite(nextTipsAmount) ? nextTipsAmount : 0);
+      setFeedStatus("", "muted");
+      shouldCloseModal = true;
+    } catch (error) {
+      if (error && (error.status === 401 || error.status === 403)) {
+        window.location.assign(getLoginUrl());
+        return;
+      }
+
+      setTipStatus(
+        error && error.message ? error.message : "Unable to save this tip right now.",
+        "error"
+      );
+    } finally {
+      setTipSubmitState(false);
+      setTipButtonBusy(targetArticle, false);
+
+      if (shouldCloseModal) {
+        closeTipModal();
+      }
+    }
   }
 
   async function loadPosts(options) {
@@ -216,6 +535,22 @@
   document.addEventListener("sufaly:model-applied", bootstrapFeed);
 
   feedList.addEventListener("click", (event) => {
+    const likeButton = event.target.closest("[data-admin-post-like]");
+
+    if (likeButton && feedList.contains(likeButton)) {
+      event.preventDefault();
+      likeFeedPost(likeButton.dataset.postId || "", likeButton.closest("article"));
+      return;
+    }
+
+    const tipButton = event.target.closest("[data-admin-post-tip]");
+
+    if (tipButton && feedList.contains(tipButton)) {
+      event.preventDefault();
+      openTipModal(tipButton.dataset.postId || "", tipButton.closest("article"), tipButton);
+      return;
+    }
+
     const image = event.target.closest("[data-feed-image]");
 
     if (!image || !feedList.contains(image)) {
@@ -233,8 +568,29 @@
     }
   });
 
+  tipModalClose.addEventListener("click", () => {
+    closeTipModal();
+  });
+
+  tipCancelButton.addEventListener("click", () => {
+    closeTipModal();
+  });
+
+  tipModal.addEventListener("click", (event) => {
+    if (event.target === tipModal) {
+      closeTipModal();
+    }
+  });
+
+  tipForm.addEventListener("submit", submitTip);
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (isTipModalOpen()) {
+        closeTipModal();
+        return;
+      }
+
       closeFeedLightbox();
     }
   });

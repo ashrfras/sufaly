@@ -126,6 +126,212 @@
     };
   }
 
+  function parseMetricNumber(value) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === "string" && value.trim()) {
+      const parsedValue = Number(value);
+
+      if (Number.isFinite(parsedValue)) {
+        return parsedValue;
+      }
+    }
+
+    return null;
+  }
+
+  function sumMetricArray(values) {
+    if (!Array.isArray(values)) {
+      return 0;
+    }
+
+    return values.reduce((total, item) => {
+      const directValue = parseMetricNumber(item);
+
+      if (directValue !== null) {
+        return total + directValue;
+      }
+
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return total;
+      }
+
+      const amountKeys = ["amount", "value", "tip_amount", "tips_amount", "earnings_amount", "earnings"];
+
+      for (const key of amountKeys) {
+        const nestedValue = parseMetricNumber(item[key]);
+
+        if (nestedValue !== null) {
+          return total + nestedValue;
+        }
+      }
+
+      return total;
+    }, 0);
+  }
+
+  function getPostMetricValue(post, keys, options) {
+    if (!post || typeof post !== "object") {
+      return 0;
+    }
+
+    const settings = options && typeof options === "object" ? options : {};
+    const sources = [post];
+
+    if (post.metrics && typeof post.metrics === "object" && !Array.isArray(post.metrics)) {
+      sources.push(post.metrics);
+    }
+
+    for (const source of sources) {
+      for (const key of keys) {
+        if (!Object.prototype.hasOwnProperty.call(source, key)) {
+          continue;
+        }
+
+        const value = source[key];
+
+        if (Array.isArray(value)) {
+          if (settings.arrayMode === "count") {
+            return value.length;
+          }
+
+          if (settings.arrayMode === "sum") {
+            return sumMetricArray(value);
+          }
+
+          continue;
+        }
+
+        const parsedValue = parseMetricNumber(value);
+
+        if (parsedValue !== null) {
+          return parsedValue;
+        }
+      }
+    }
+
+    return 0;
+  }
+
+  function getPostLikeCount(post) {
+    const likeCount = getPostMetricValue(
+      post,
+      ["like_count", "likes_count", "likeCount", "likesCount", "likes"],
+      {arrayMode: "count"}
+    );
+
+    return likeCount > 0 ? Math.round(likeCount) : 0;
+  }
+
+  function getPostTipsAmount(post) {
+    const tipsAmount = getPostMetricValue(
+      post,
+      ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
+      {arrayMode: "sum"}
+    );
+
+    return tipsAmount > 0 ? Math.round(tipsAmount * 100) / 100 : 0;
+  }
+
+  function getPostEarningsAmount(post) {
+    const earningsAmount = getPostMetricValue(
+      post,
+      [
+        "earnings_amount",
+        "earnings_total",
+        "total_earnings",
+        "post_earnings",
+        "earningsAmount",
+        "earningsTotal",
+        "earnings",
+        "revenue"
+      ],
+      {arrayMode: "sum"}
+    );
+
+    return earningsAmount > 0 ? Math.round(earningsAmount * 100) / 100 : 0;
+  }
+
+  function formatCount(value) {
+    return Math.max(0, Math.round(value)).toLocaleString("en-US");
+  }
+
+  const currencyFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  function formatCurrency(value) {
+    return currencyFormatter.format(Math.max(0, Math.round(value * 100) / 100));
+  }
+
+  function getMetricIconMarkup(iconName) {
+    if (iconName === "tips") {
+      return [
+        '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',
+        '<circle cx="12" cy="12" r="7"></circle>',
+        '<path d="M12 8v8"></path>',
+        '<path d="M9.5 10.5c0-1.1 1-2 2.5-2s2.5.8 2.5 2-1 1.7-2.5 2-2.5.9-2.5 2 1 2 2.5 2 2.5-.9 2.5-2"></path>',
+        "</svg>"
+      ].join("");
+    }
+
+    return [
+      '<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',
+      '<path d="M12 20.5l-1-1C5.4 14.4 2 11.4 2 7.8 2 5.2 4.1 3.2 6.7 3.2c1.7 0 3.4.8 4.3 2.1.9-1.3 2.6-2.1 4.3-2.1C17.9 3.2 20 5.2 20 7.8c0 3.6-3.4 6.6-9 11.7l-1 1z"></path>',
+      "</svg>"
+    ].join("");
+  }
+
+  function buildIconMetricMarkup(iconName, label, value) {
+    return [
+      '<span class="px-3 py-2 rounded-full metric inline-flex items-center gap-2">',
+      '<span class="gold inline-flex items-center justify-center">' + getMetricIconMarkup(iconName) + "</span>",
+      '<span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0;">' +
+        escapeHtml(label) +
+        "</span>",
+      '<span style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
+      "</span>"
+    ].join("");
+  }
+
+  function buildAdminLikeMetricMarkup(postId, value) {
+    return [
+      '<button type="button" class="px-3 py-2 rounded-full metric inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed" data-admin-post-like="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" aria-label="Add like to this post">',
+      '<span class="gold inline-flex items-center justify-center">' + getMetricIconMarkup("likes") + "</span>",
+      '<span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0;">Add like</span>',
+      '<span data-post-like-count="true" style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
+      "</button>"
+    ].join("");
+  }
+
+  function buildAdminTipMetricMarkup(postId, value) {
+    return [
+      '<button type="button" class="px-3 py-2 rounded-full metric inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed" data-admin-post-tip="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" aria-label="Add tip to this post">',
+      '<span class="gold inline-flex items-center justify-center">' + getMetricIconMarkup("tips") + "</span>",
+      '<span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0;">Add tip</span>',
+      '<span data-post-tips-amount="true" style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
+      "</button>"
+    ].join("");
+  }
+
+  function buildEarningsMetricMarkup(value) {
+    return [
+      '<span class="px-3 py-2 rounded-full metric inline-flex items-center gap-2">',
+      '<span class="font-medium">Earnings</span>',
+      '<span class="gold" style="font-variant-numeric:tabular-nums;">' + escapeHtml(value) + "</span>",
+      "</span>"
+    ].join("");
+  }
+
   function buildPostMediaMarkup(post) {
     const mediaItems =
       post && Array.isArray(post.media) ?
@@ -201,8 +407,10 @@
     const postStatus = getReviewStatusConfig(post);
     const displayModel = getDisplayModel(post.model, settings.fallbackModel);
     const safeCaption = escapeHtml(post.caption || "");
-    const mediaCount = Number.isFinite(post.media_count) ? post.media_count : Array.isArray(post.media) ? post.media.length : 0;
     const postId = typeof post.id === "string" ? post.id : "";
+    const likeCount = formatCount(getPostLikeCount(post));
+    const tipsAmount = formatCurrency(getPostTipsAmount(post));
+    const earningsAmount = formatCurrency(getPostEarningsAmount(post));
     const metaParts = [];
 
     if (displayModel.handle) {
@@ -221,7 +429,12 @@
         buildAvatarMarkup(displayModel) +
         "</div>",
       '<div class="min-w-0">',
+      '<div class="flex flex-wrap items-center gap-2">',
       '<div class="font-semibold">' + escapeHtml(displayModel.fullName) + "</div>",
+      '<span class="px-2.5 py-1 rounded-full metric text-[11px] leading-none ' + postStatus.chipClassName + '">' +
+        escapeHtml(postStatus.label) +
+        "</span>",
+      "</div>",
       '<div class="mt-1 text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>",
       "</div>",
       "</div>",
@@ -245,14 +458,13 @@
       safeCaption ? '<p class="mt-4 text-sm sm:text-[15px] leading-7 soft">' + safeCaption + "</p>" : "",
       buildPostMediaMarkup(post),
       '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
-      '<span class="px-3 py-2 rounded-full metric ' + postStatus.chipClassName + '">' +
-        escapeHtml(postStatus.summary) +
-        "</span>",
-      '<span class="px-3 py-2 rounded-full metric">' +
-        mediaCount +
-        " media item" +
-        (mediaCount > 1 ? "s" : "") +
-        "</span>",
+      settings.enableAdminLikes ?
+        buildAdminLikeMetricMarkup(postId, likeCount) :
+        buildIconMetricMarkup("likes", "Likes", likeCount),
+      settings.enableAdminTips ?
+        buildAdminTipMetricMarkup(postId, tipsAmount) :
+        buildIconMetricMarkup("tips", "Tips", tipsAmount),
+      buildEarningsMetricMarkup(earningsAmount),
       "</div>",
       "</div>"
     ].join("");

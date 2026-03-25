@@ -86,6 +86,20 @@
         }
       },
       {
+        "source": "/api/posts/admin-like",
+        "function": {
+          "functionId": "adminLikePost",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/posts/admin-tip",
+        "function": {
+          "functionId": "adminTipPost",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/delete",
         "function": {
           "functionId": "deletePost",

@@ -59,6 +59,18 @@
       border-color:var(--line-strong);
     }
 
+    .btn-gold{
+      background:var(--gold);
+      color:#17141C;
+      border:1px solid var(--gold);
+      transition:.18s ease;
+    }
+
+    .btn-gold:hover{
+      filter:brightness(1.04);
+      transform:translateY(-1px);
+    }
+
     .avatar-ring{
       border:1px solid var(--line-strong);
       background:rgba(255,255,255,.03);
@@ -137,6 +149,65 @@
 
     .feed-image-trigger{
       cursor:zoom-in;
+    }
+
+    .tip-modal{
+      position:fixed;
+      inset:0;
+      z-index:95;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1rem;
+      background:rgba(9,8,12,.76);
+      backdrop-filter:blur(18px);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .2s ease;
+    }
+
+    .tip-modal-open{
+      overflow:hidden;
+    }
+
+    .tip-modal[data-open="true"]{
+      opacity:1;
+      pointer-events:auto;
+    }
+
+    .tip-modal-panel{
+      width:100%;
+      max-width:min(92vw, 520px);
+      border:1px solid var(--line);
+      border-radius:30px;
+      box-shadow:0 30px 80px rgba(0,0,0,.34);
+    }
+
+    .tip-modal-close{
+      width:44px;
+      height:44px;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .tip-input{
+      background:rgba(255,255,255,.03);
+      border:1px solid var(--line);
+      color:var(--text);
+      transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+
+    .tip-input::placeholder{
+      color:var(--muted);
+    }
+
+    .tip-input:focus{
+      outline:none;
+      border-color:var(--line-strong);
+      box-shadow:0 0 0 4px rgba(196,144,73,.08);
+      background:rgba(255,255,255,.045);
     }
 
     @media (min-width:1024px){
@@ -234,6 +305,63 @@
         ×
       </button>
       <img id="feed-lightbox-image" class="feed-lightbox-image" alt="" />
+    </div>
+  </div>
+
+  <div
+    id="tip-modal"
+    class="tip-modal"
+    data-open="false"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="tip-modal-title"
+  >
+    <div class="tip-modal-panel panel p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div id="tip-modal-title" class="text-lg sm:text-xl font-semibold">Add a tip</div>
+          <p class="mt-1 text-sm leading-6 soft">
+            Enter the tip amount to add it to this post.
+          </p>
+        </div>
+
+        <button
+          id="tip-modal-close"
+          type="button"
+          class="tip-modal-close btn-soft text-xl leading-none shrink-0"
+          aria-label="Close tip modal"
+        >
+          ×
+        </button>
+      </div>
+
+      <form id="tip-form" class="mt-5">
+        <input id="tip-post-id" type="hidden" />
+
+        <label class="block">
+          <span class="text-sm font-medium">Tip Amount</span>
+          <input
+            id="tip-amount"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="25.00"
+            class="tip-input mt-2 w-full rounded-[20px] px-4 py-3 text-sm"
+          />
+        </label>
+
+        <div id="tip-status" class="mt-3 min-h-[1.25rem] text-sm muted" aria-live="polite"></div>
+
+        <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <button id="tip-cancel" type="button" class="h-11 px-4 rounded-xl btn-soft text-sm font-medium">
+            Cancel
+          </button>
+          <button id="tip-submit" type="submit" class="h-11 px-5 rounded-xl btn-gold text-sm font-semibold">
+            Save tip
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

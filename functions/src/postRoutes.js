@@ -11,10 +11,13 @@ const {
 } = require("./auth");
 
 const POST_COLLECTION = "post";
+const NOTIFICATION_COLLECTION = "notification";
 const POST_TYPES = new Set(["photo", "video", "carousel"]);
 const ALLOWED_PREPARE_KEYS = new Set(["type", "files"]);
 const ALLOWED_CREATE_KEYS = new Set(["draft_id", "type", "caption", "media"]);
 const ALLOWED_DELETE_KEYS = new Set(["post_id"]);
+const ALLOWED_ADMIN_LIKE_KEYS = new Set(["post_id"]);
+const ALLOWED_ADMIN_TIP_KEYS = new Set(["post_id", "amount"]);
 const MAX_CAPTION_LENGTH = 2000;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -121,6 +124,41 @@ function normalizePositiveInteger(value, label) {
     }
 
     return parsedNumber;
+  }
+
+  throw new HttpError(400, label + " is required.");
+}
+
+function normalizeCurrencyAmount(value, label) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const normalizedAmount = Math.round(value * 100) / 100;
+
+    if (normalizedAmount <= 0) {
+      throw new HttpError(400, label + " must be greater than zero.");
+    }
+
+    return normalizedAmount;
+  }
+
+  if (typeof value === "string") {
+    const normalizedValue = sanitizeSingleLine(value, {
+      label,
+      required: true,
+      minLength: 1,
+      maxLength: 32
+    }).replace(/,/g, "");
+
+    if (!/^\d+(\.\d{1,2})?$/.test(normalizedValue)) {
+      throw new HttpError(400, label + " must be a valid amount with up to 2 decimals.");
+    }
+
+    const parsedValue = Number(normalizedValue);
+
+    if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
+      throw new HttpError(400, label + " must be greater than zero.");
+    }
+
+    return Math.round(parsedValue * 100) / 100;
   }
 
   throw new HttpError(400, label + " is required.");
@@ -241,6 +279,37 @@ function parseDeletePostPayload(req) {
       minLength: 6,
       maxLength: 160
     })
+  };
+}
+
+function parseAdminLikePostPayload(req) {
+  ensureJsonRequest(req);
+  const payload = ensureObjectPayload(req);
+  rejectUnknownKeys(payload, ALLOWED_ADMIN_LIKE_KEYS);
+
+  return {
+    postId: sanitizeSingleLine(payload.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    })
+  };
+}
+
+function parseAdminTipPostPayload(req) {
+  ensureJsonRequest(req);
+  const payload = ensureObjectPayload(req);
+  rejectUnknownKeys(payload, ALLOWED_ADMIN_TIP_KEYS);
+
+  return {
+    postId: sanitizeSingleLine(payload.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    }),
+    amount: normalizeCurrencyAmount(payload.amount, "Tip Amount")
   };
 }
 
@@ -425,11 +494,151 @@ function normalizeStoredMediaItem(item, index) {
   };
 }
 
+function parseMetricNumber(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    const parsedValue = Number(value);
+
+    if (Number.isFinite(parsedValue)) {
+      return parsedValue;
+    }
+  }
+
+  return null;
+}
+
+function sumMetricArray(values) {
+  if (!Array.isArray(values)) {
+    return 0;
+  }
+
+  return values.reduce((total, item) => {
+    const directValue = parseMetricNumber(item);
+
+    if (directValue !== null) {
+      return total + directValue;
+    }
+
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return total;
+    }
+
+    const amountKeys = ["amount", "value", "tip_amount", "tips_amount", "earnings_amount", "earnings"];
+
+    for (const key of amountKeys) {
+      const nestedValue = parseMetricNumber(item[key]);
+
+      if (nestedValue !== null) {
+        return total + nestedValue;
+      }
+    }
+
+    return total;
+  }, 0);
+}
+
+function readMetricValue(sources, keys, options) {
+  const settings = options && typeof options === "object" ? options : {};
+
+  for (const source of sources) {
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      continue;
+    }
+
+    for (const key of keys) {
+      if (!Object.prototype.hasOwnProperty.call(source, key)) {
+        continue;
+      }
+
+      const value = source[key];
+
+      if (Array.isArray(value)) {
+        if (settings.arrayMode === "count") {
+          return value.length;
+        }
+
+        if (settings.arrayMode === "sum") {
+          return sumMetricArray(value);
+        }
+
+        continue;
+      }
+
+      const parsedValue = parseMetricNumber(value);
+
+      if (parsedValue !== null) {
+        return parsedValue;
+      }
+    }
+  }
+
+  return 0;
+}
+
+function normalizeCountMetric(value) {
+  if (!Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+
+  return Math.round(value);
+}
+
+function normalizeAmountMetric(value) {
+  if (!Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+
+  return Math.round(value * 100) / 100;
+}
+
+function extractStoredPostMetrics(data) {
+  const sources = [data];
+
+  if (data && data.metrics && typeof data.metrics === "object" && !Array.isArray(data.metrics)) {
+    sources.push(data.metrics);
+  }
+
+  return {
+    like_count: normalizeCountMetric(
+      readMetricValue(sources, ["like_count", "likes_count", "likeCount", "likesCount", "likes"], {
+        arrayMode: "count"
+      })
+    ),
+    tips_amount: normalizeAmountMetric(
+      readMetricValue(
+        sources,
+        ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
+        {arrayMode: "sum"}
+      )
+    ),
+    earnings_amount: normalizeAmountMetric(
+      readMetricValue(
+        sources,
+        [
+          "earnings_amount",
+          "earnings_total",
+          "total_earnings",
+          "post_earnings",
+          "earningsAmount",
+          "earningsTotal",
+          "earnings",
+          "revenue"
+        ],
+        {arrayMode: "sum"}
+      )
+    )
+  };
+}
+
 function normalizeStoredPost(documentSnapshot) {
   const data = documentSnapshot.data() || {};
   const media = Array.isArray(data.media) ?
     data.media.map(normalizeStoredMediaItem).filter(Boolean) :
     [];
+  const metrics = extractStoredPostMetrics(data);
 
   return {
     id: documentSnapshot.id,
@@ -439,6 +648,10 @@ function normalizeStoredPost(documentSnapshot) {
     caption: typeof data.caption === "string" ? data.caption : "",
     media_count: Number.isFinite(data.media_count) ? data.media_count : media.length,
     media,
+    like_count: metrics.like_count,
+    likes_count: metrics.like_count,
+    tips_amount: metrics.tips_amount,
+    earnings_amount: metrics.earnings_amount,
     review_status: typeof data.review_status === "string" ? data.review_status : "",
     is_approved: data.is_approved === true,
     created_at: toIsoString(data.created_at),
@@ -786,6 +999,188 @@ const listAdminPosts = functions.region("us-central1").https.onRequest(async (re
   }
 });
 
+const adminLikePost = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "POST") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    const authenticated = await requireAdminModelAuth(req);
+    const {postId} = parseAdminLikePostPayload(req);
+    const db = getDb();
+    const {FieldValue} = getFirestoreLib();
+    const postReference = db.collection(POST_COLLECTION).doc(postId);
+    const notificationReference = db.collection(NOTIFICATION_COLLECTION).doc();
+    const actorSnapshot = buildModelSnapshot(authenticated.model);
+    const actorLabel =
+      actorSnapshot.stage_name ||
+      actorSnapshot.full_legal_name ||
+      actorSnapshot.email ||
+      "Admin";
+
+    const transactionResult = await db.runTransaction(async (transaction) => {
+      const postSnapshot = await transaction.get(postReference);
+
+      if (!postSnapshot.exists) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const postData = postSnapshot.data() || {};
+
+      if (isStoredPostDeleted(postData)) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const targetModelId = typeof postData.model_id === "string" ? postData.model_id : "";
+
+      if (!targetModelId) {
+        throw new HttpError(409, "Post owner could not be determined.");
+      }
+
+      const nextLikeCount = extractStoredPostMetrics(postData).like_count + 1;
+
+      transaction.set(postReference, {
+        like_count: nextLikeCount,
+        likes_count: nextLikeCount,
+        updated_at: FieldValue.serverTimestamp()
+      }, {merge: true});
+
+      transaction.set(notificationReference, {
+        type: "post_like",
+        event_type: "post_like",
+        model_id: targetModelId,
+        target_model_id: targetModelId,
+        actor_model_id: authenticated.model.id,
+        actor_model_snapshot: actorSnapshot,
+        post_id: postId,
+        post_type: typeof postData.post_type === "string" ? postData.post_type : "",
+        post_caption: typeof postData.caption === "string" ? postData.caption : "",
+        like_count: nextLikeCount,
+        likes_count: nextLikeCount,
+        is_read: false,
+        message: actorLabel + " liked your post.",
+        created_at: FieldValue.serverTimestamp()
+      });
+
+      return {
+        nextLikeCount
+      };
+    });
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      id: postId,
+      like_count: transactionResult.nextLikeCount,
+      likes_count: transactionResult.nextLikeCount,
+      notification_id: notificationReference.id,
+      message: "Post liked."
+    });
+  } catch (error) {
+    console.error("Failed to like post from admin", error);
+    sendError(res, req, error);
+  }
+});
+
+const adminTipPost = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "POST") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    const authenticated = await requireAdminModelAuth(req);
+    const {postId, amount} = parseAdminTipPostPayload(req);
+    const db = getDb();
+    const {FieldValue} = getFirestoreLib();
+    const postReference = db.collection(POST_COLLECTION).doc(postId);
+    const notificationReference = db.collection(NOTIFICATION_COLLECTION).doc();
+    const actorSnapshot = buildModelSnapshot(authenticated.model);
+    const actorLabel =
+      actorSnapshot.stage_name ||
+      actorSnapshot.full_legal_name ||
+      actorSnapshot.email ||
+      "Admin";
+
+    const transactionResult = await db.runTransaction(async (transaction) => {
+      const postSnapshot = await transaction.get(postReference);
+
+      if (!postSnapshot.exists) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const postData = postSnapshot.data() || {};
+
+      if (isStoredPostDeleted(postData)) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const targetModelId = typeof postData.model_id === "string" ? postData.model_id : "";
+
+      if (!targetModelId) {
+        throw new HttpError(409, "Post owner could not be determined.");
+      }
+
+      const nextTipsAmount = Math.round((extractStoredPostMetrics(postData).tips_amount + amount) * 100) / 100;
+
+      transaction.set(postReference, {
+        tips_amount: nextTipsAmount,
+        updated_at: FieldValue.serverTimestamp()
+      }, {merge: true});
+
+      transaction.set(notificationReference, {
+        type: "post_tip",
+        event_type: "post_tip",
+        model_id: targetModelId,
+        target_model_id: targetModelId,
+        actor_model_id: authenticated.model.id,
+        actor_model_snapshot: actorSnapshot,
+        post_id: postId,
+        post_type: typeof postData.post_type === "string" ? postData.post_type : "",
+        post_caption: typeof postData.caption === "string" ? postData.caption : "",
+        tip_amount: amount,
+        tips_amount: nextTipsAmount,
+        is_read: false,
+        message: actorLabel + " sent a tip on your post.",
+        created_at: FieldValue.serverTimestamp()
+      });
+
+      return {
+        amount,
+        nextTipsAmount
+      };
+    });
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      id: postId,
+      tip_amount: transactionResult.amount,
+      tips_amount: transactionResult.nextTipsAmount,
+      notification_id: notificationReference.id,
+      message: "Tip saved."
+    });
+  } catch (error) {
+    console.error("Failed to tip post from admin", error);
+    sendError(res, req, error);
+  }
+});
+
 const createPost = functions.region("us-central1").https.onRequest(async (req, res) => {
   if (req.method === "OPTIONS") {
     setNoStore(res);
@@ -853,6 +1248,10 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       caption: payload.caption,
       media_count: media.length,
       media,
+      like_count: 0,
+      likes_count: 0,
+      tips_amount: 0,
+      earnings_amount: 0,
       review_status: "pending",
       is_approved: false,
       is_appoved: false,
@@ -873,6 +1272,10 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
         caption: payload.caption,
         media_count: media.length,
         media,
+        like_count: 0,
+        likes_count: 0,
+        tips_amount: 0,
+        earnings_amount: 0,
         review_status: "pending",
         model: modelSnapshot
       }
@@ -942,6 +1345,8 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 });
 
 module.exports = {
+  adminLikePost,
+  adminTipPost,
   createPost,
   deletePost,
   listAdminPosts,
