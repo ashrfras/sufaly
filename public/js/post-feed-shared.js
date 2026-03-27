@@ -218,21 +218,13 @@
   }
 
   function getPostLikeCount(post) {
-    const likeCount = getPostMetricValue(
-      post,
-      ["like_count", "likes_count", "likeCount", "likesCount", "likes"],
-      {arrayMode: "count"}
-    );
+    const likeCount = getPostMetricValue(post, ["likes_count"]);
 
     return likeCount > 0 ? Math.round(likeCount) : 0;
   }
 
   function getPostTipsAmount(post) {
-    const tipsAmount = getPostMetricValue(
-      post,
-      ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
-      {arrayMode: "sum"}
-    );
+    const tipsAmount = getPostMetricValue(post, ["tips_amount"]);
 
     return tipsAmount > 0 ? Math.round(tipsAmount * 100) / 100 : 0;
   }

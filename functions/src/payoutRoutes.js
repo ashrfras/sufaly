@@ -150,29 +150,14 @@ function calculatePostEarningsAmount(likeCount, tipsAmount) {
 }
 
 function extractStoredPostMetrics(data) {
-  const sources = [data];
-
-  if (data && data.metrics && typeof data.metrics === "object" && !Array.isArray(data.metrics)) {
-    sources.push(data.metrics);
-  }
-
-  const likeCount = normalizeCountMetric(
-    readMetricValue(sources, ["like_count", "likes_count", "likeCount", "likesCount", "likes"], {
-      arrayMode: "count"
-    })
-  );
-  const tipsAmount = normalizeAmountMetric(
-    readMetricValue(
-      sources,
-      ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
-      {arrayMode: "sum"}
-    )
-  );
+  const source = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  const likesCount = normalizeCountMetric(parseMetricNumber(source.likes_count));
+  const tipsAmount = normalizeAmountMetric(parseMetricNumber(source.tips_amount));
 
   return {
-    like_count: likeCount,
+    likes_count: likesCount,
     tips_amount: tipsAmount,
-    earnings_amount: calculatePostEarningsAmount(likeCount, tipsAmount)
+    earnings_amount: calculatePostEarningsAmount(likesCount, tipsAmount)
   };
 }
 

@@ -96,8 +96,8 @@
       details.push("Tip: " + formatCurrency(notification.tip_amount));
     }
 
-    if (notification.type === "post_like" && (notification.like_count > 0 || notification.likes_count > 0)) {
-      details.push("Total likes: " + String(notification.like_count || notification.likes_count));
+    if (notification.type === "post_like" && notification.likes_count > 0) {
+      details.push("Total likes: " + String(notification.likes_count));
     }
 
     if (notification.post_caption) {

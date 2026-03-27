@@ -603,29 +603,14 @@ function calculatePostEarningsAmount(likeCount, tipsAmount) {
 }
 
 function extractStoredPostMetrics(data) {
-  const sources = [data];
-
-  if (data && data.metrics && typeof data.metrics === "object" && !Array.isArray(data.metrics)) {
-    sources.push(data.metrics);
-  }
-
-  const likeCount = normalizeCountMetric(
-    readMetricValue(sources, ["like_count", "likes_count", "likeCount", "likesCount", "likes"], {
-      arrayMode: "count"
-    })
-  );
-  const tipsAmount = normalizeAmountMetric(
-    readMetricValue(
-      sources,
-      ["tips_amount", "tip_amount", "tips_total", "tip_total", "tipsAmount", "tipAmount", "tips"],
-      {arrayMode: "sum"}
-    )
-  );
+  const source = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  const likesCount = normalizeCountMetric(parseMetricNumber(source.likes_count));
+  const tipsAmount = normalizeAmountMetric(parseMetricNumber(source.tips_amount));
 
   return {
-    like_count: likeCount,
+    likes_count: likesCount,
     tips_amount: tipsAmount,
-    earnings_amount: calculatePostEarningsAmount(likeCount, tipsAmount)
+    earnings_amount: calculatePostEarningsAmount(likesCount, tipsAmount)
   };
 }
 
@@ -644,8 +629,7 @@ function normalizeStoredPost(documentSnapshot) {
     caption: typeof data.caption === "string" ? data.caption : "",
     media_count: Number.isFinite(data.media_count) ? data.media_count : media.length,
     media,
-    like_count: metrics.like_count,
-    likes_count: metrics.like_count,
+    likes_count: metrics.likes_count,
     tips_amount: metrics.tips_amount,
     earnings_amount: metrics.earnings_amount,
     review_status: typeof data.review_status === "string" ? data.review_status : "",
@@ -681,16 +665,30 @@ function isStoredPostUnderReview(data) {
 async function getPostDashboardStats(postCollection, modelId) {
   const statsSnapshot = await postCollection
     .where("model_id", "==", modelId)
-    .select("review_status", "is_approved", "is_deleted")
+    .select(
+      "review_status",
+      "is_approved",
+      "is_deleted",
+      "likes_count",
+      "tips_amount"
+    )
     .get();
 
   const stats = {
     active_posts: 0,
-    review_posts: 0
+    review_posts: 0,
+    total_earnings: 0,
+    likes: 0,
+    tips: 0
   };
 
   statsSnapshot.forEach((documentSnapshot) => {
     const data = documentSnapshot.data() || {};
+    const metrics = extractStoredPostMetrics(data);
+
+    stats.total_earnings += metrics.earnings_amount;
+    stats.likes += metrics.likes_count * POST_LIKE_EARNING_RATE;
+    stats.tips += metrics.tips_amount;
 
     if (isStoredPostDeleted(data)) {
       return;
@@ -705,6 +703,10 @@ async function getPostDashboardStats(postCollection, modelId) {
       stats.review_posts += 1;
     }
   });
+
+  stats.total_earnings = normalizeAmountMetric(stats.total_earnings);
+  stats.likes = normalizeAmountMetric(stats.likes);
+  stats.tips = normalizeAmountMetric(stats.tips);
 
   return stats;
 }
@@ -1042,13 +1044,11 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
       }
 
       const currentMetrics = extractStoredPostMetrics(postData);
-      const nextLikeCount = currentMetrics.like_count + 1;
+      const nextLikeCount = currentMetrics.likes_count + 1;
       const nextEarningsAmount = calculatePostEarningsAmount(nextLikeCount, currentMetrics.tips_amount);
 
       transaction.set(postReference, {
-        like_count: nextLikeCount,
         likes_count: nextLikeCount,
-        earnings_amount: nextEarningsAmount,
         updated_at: FieldValue.serverTimestamp()
       }, {merge: true});
 
@@ -1062,7 +1062,6 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
         post_id: postId,
         post_type: typeof postData.post_type === "string" ? postData.post_type : "",
         post_caption: typeof postData.caption === "string" ? postData.caption : "",
-        like_count: nextLikeCount,
         likes_count: nextLikeCount,
         is_read: false,
         message: actorLabel + " liked your post.",
@@ -1079,7 +1078,6 @@ const adminLikePost = functions.region("us-central1").https.onRequest(async (req
     sendJson(res, 200, {
       ok: true,
       id: postId,
-      like_count: transactionResult.nextLikeCount,
       likes_count: transactionResult.nextLikeCount,
       earnings_amount: transactionResult.nextEarningsAmount,
       notification_id: notificationReference.id,
@@ -1139,11 +1137,10 @@ const adminTipPost = functions.region("us-central1").https.onRequest(async (req,
 
       const currentMetrics = extractStoredPostMetrics(postData);
       const nextTipsAmount = Math.round((currentMetrics.tips_amount + amount) * 100) / 100;
-      const nextEarningsAmount = calculatePostEarningsAmount(currentMetrics.like_count, nextTipsAmount);
+      const nextEarningsAmount = calculatePostEarningsAmount(currentMetrics.likes_count, nextTipsAmount);
 
       transaction.set(postReference, {
         tips_amount: nextTipsAmount,
-        earnings_amount: nextEarningsAmount,
         updated_at: FieldValue.serverTimestamp()
       }, {merge: true});
 
@@ -1254,10 +1251,8 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       caption: payload.caption,
       media_count: media.length,
       media,
-      like_count: 0,
       likes_count: 0,
       tips_amount: 0,
-      earnings_amount: calculatePostEarningsAmount(0, 0),
       review_status: "pending",
       is_approved: false,
       is_appoved: false,
@@ -1278,7 +1273,6 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
         caption: payload.caption,
         media_count: media.length,
         media,
-        like_count: 0,
         likes_count: 0,
         tips_amount: 0,
         earnings_amount: calculatePostEarningsAmount(0, 0),

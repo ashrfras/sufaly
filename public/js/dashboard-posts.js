@@ -55,6 +55,9 @@
   const feedLightboxImage = document.getElementById("feed-lightbox-image");
   const activePostsCount = document.getElementById("dashboard-active-posts-count");
   const reviewPostsCount = document.getElementById("dashboard-review-posts-count");
+  const totalEarningsAmount = document.getElementById("dashboard-total-earnings");
+  const likesEarningsAmount = document.getElementById("dashboard-likes-earnings");
+  const tipsEarningsAmount = document.getElementById("dashboard-tips-earnings");
 
   if (
     !postFeed ||
@@ -108,7 +111,10 @@
   const deletingPostIds = new Set();
   const dashboardStats = {
     activePosts: 0,
-    reviewPosts: 0
+    reviewPosts: 0,
+    totalEarnings: 0,
+    likes: 0,
+    tips: 0
   };
 
   function getLoginUrl() {
@@ -207,6 +213,27 @@
     return Math.round(parsedValue);
   }
 
+  function normalizeAmount(value) {
+    const parsedValue = Number(value);
+
+    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
+      return 0;
+    }
+
+    return Math.round(parsedValue * 100) / 100;
+  }
+
+  function formatCurrency(value) {
+    const amount = normalizeAmount(value);
+
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    }).format(amount);
+  }
+
   function renderDashboardStats() {
     if (activePostsCount) {
       activePostsCount.textContent = String(dashboardStats.activePosts);
@@ -214,6 +241,18 @@
 
     if (reviewPostsCount) {
       reviewPostsCount.textContent = String(dashboardStats.reviewPosts);
+    }
+
+    if (totalEarningsAmount) {
+      totalEarningsAmount.textContent = formatCurrency(dashboardStats.totalEarnings);
+    }
+
+    if (likesEarningsAmount) {
+      likesEarningsAmount.textContent = formatCurrency(dashboardStats.likes);
+    }
+
+    if (tipsEarningsAmount) {
+      tipsEarningsAmount.textContent = formatCurrency(dashboardStats.tips);
     }
   }
 
@@ -225,6 +264,9 @@
 
     dashboardStats.activePosts = normalizeCount(stats.active_posts);
     dashboardStats.reviewPosts = normalizeCount(stats.review_posts);
+    dashboardStats.totalEarnings = normalizeAmount(stats.total_earnings);
+    dashboardStats.likes = normalizeAmount(stats.likes);
+    dashboardStats.tips = normalizeAmount(stats.tips);
     renderDashboardStats();
   }
 

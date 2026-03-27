@@ -377,7 +377,7 @@
     }
 
     const postData = getArticlePostData(article);
-    const nextLikeCount = Number(postData.likes_count ?? postData.like_count);
+    const nextLikeCount = Number(postData.likes_count);
     const nextTipsAmount = Number(postData.tips_amount);
 
     applyUpdatedEarningsAmount(
@@ -401,7 +401,6 @@
     }
 
     const postData = getArticlePostData(article);
-    postData.like_count = nextLikeCount;
     postData.likes_count = nextLikeCount;
     syncArticleEarningsAmount(article);
   }
