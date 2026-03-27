@@ -10,8 +10,10 @@ const {
 
 const POST_COLLECTION = "post";
 const PAYOUT_REQUEST_COLLECTION = "payoutr";
+const CONFIG_COLLECTION = "config";
+const DEFAULT_CONFIG_DOCUMENT = "default";
 const POST_LIKE_EARNING_RATE = 0.1;
-const MIN_PAYOUT_AMOUNT = 150;
+const DEFAULT_MIN_PAYOUT_AMOUNT = 150;
 
 function getDateFromTimestamp(value) {
   if (!value) {
@@ -159,6 +161,35 @@ function extractStoredPostMetrics(data) {
     tips_amount: tipsAmount,
     earnings_amount: calculatePostEarningsAmount(likesCount, tipsAmount)
   };
+}
+
+function getConfiguredPayoutMinimumAmount(configData) {
+  if (!configData || typeof configData !== "object" || Array.isArray(configData)) {
+    return DEFAULT_MIN_PAYOUT_AMOUNT;
+  }
+
+  const parsedMinimum = normalizeAmountMetric(parseMetricNumber(configData.payout_minimum));
+
+  if (parsedMinimum <= 0) {
+    return DEFAULT_MIN_PAYOUT_AMOUNT;
+  }
+
+  return parsedMinimum;
+}
+
+async function loadPayoutMinimumAmount(db) {
+  try {
+    const configSnapshot = await db.collection(CONFIG_COLLECTION).doc(DEFAULT_CONFIG_DOCUMENT).get();
+
+    if (!configSnapshot.exists) {
+      return DEFAULT_MIN_PAYOUT_AMOUNT;
+    }
+
+    return getConfiguredPayoutMinimumAmount(configSnapshot.data() || {});
+  } catch (error) {
+    console.error("Unable to load payout minimum config", error);
+    return DEFAULT_MIN_PAYOUT_AMOUNT;
+  }
 }
 
 function extractPayoutAmount(data) {
@@ -336,9 +367,10 @@ function sortPayoutRequestsByDate(left, right) {
 
 async function getPayoutsPayload(model) {
   const db = getDb();
-  const [postsSnapshot, payoutRequestsSnapshot] = await Promise.all([
+  const [postsSnapshot, payoutRequestsSnapshot, minimumPayoutAmount] = await Promise.all([
     db.collection(POST_COLLECTION).where("model_id", "==", model.id).get(),
-    db.collection(PAYOUT_REQUEST_COLLECTION).where("model_id", "==", model.id).get()
+    db.collection(PAYOUT_REQUEST_COLLECTION).where("model_id", "==", model.id).get(),
+    loadPayoutMinimumAmount(db)
   ]);
 
   const totalEarnings = normalizeAmountMetric(postsSnapshot.docs.reduce((total, documentSnapshot) => {
@@ -362,7 +394,7 @@ async function getPayoutsPayload(model) {
       total_earnings: totalEarnings,
       total_payout_requests: totalRequested,
       available_for_payout: availableForPayout,
-      min_payout_amount: MIN_PAYOUT_AMOUNT,
+      min_payout_amount: minimumPayoutAmount,
       requests_count: payoutRequests.length
     },
     active_request: activeRequest,
@@ -399,11 +431,12 @@ async function createPayoutRequest(req, res) {
 
   const payload = await getPayoutsPayload(authenticated.model);
   const availableAmount = payload.summary.available_for_payout;
+  const minimumPayoutAmount = payload.summary.min_payout_amount;
 
-  if (availableAmount < MIN_PAYOUT_AMOUNT) {
+  if (availableAmount < minimumPayoutAmount) {
     throw new HttpError(
       400,
-      "The minimum available amount for payout is $" + MIN_PAYOUT_AMOUNT + "."
+      "The minimum available amount for payout is $" + minimumPayoutAmount + "."
     );
   }
 
