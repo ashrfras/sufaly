@@ -2,6 +2,7 @@ const {submitJoinApplication} = require("./src/submitJoinApplication");
 const {getModelSession, loginModel, logoutModel} = require("./src/authRoutes");
 const {getCurrentModel, prepareProfileImageUpload} = require("./src/modelRoutes");
 const {listNotifications, markNotificationsOpened} = require("./src/notificationRoutes");
+const {handlePayouts} = require("./src/payoutRoutes");
 const {
   adminLikePost,
   adminTipPost,
@@ -20,6 +21,7 @@ exports.getCurrentModel = getCurrentModel;
 exports.prepareProfileImageUpload = prepareProfileImageUpload;
 exports.listNotifications = listNotifications;
 exports.markNotificationsOpened = markNotificationsOpened;
+exports.handlePayouts = handlePayouts;
 exports.preparePostUploads = preparePostUploads;
 exports.listAdminPosts = listAdminPosts;
 exports.listPosts = listPosts;

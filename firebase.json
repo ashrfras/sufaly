@@ -65,6 +65,13 @@
         }
       },
       {
+        "source": "/api/payouts",
+        "function": {
+          "functionId": "handlePayouts",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/notifications/open",
         "function": {
           "functionId": "markNotificationsOpened",
