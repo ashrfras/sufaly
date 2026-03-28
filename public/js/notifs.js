@@ -1,4 +1,5 @@
 (function() {
+  const ARABIC_CHARACTER_PATTERN = /[\u0600-\u06FF\u0750-\u077F\u0870-\u089F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
   const body = document.body;
   const listElement = document.querySelector("[data-notifs-list]");
   const statusElement = document.querySelector("[data-notifs-status]");
@@ -44,6 +45,10 @@
     }
 
     return normalized.slice(0, Math.max(0, maxLength - 3)).trimEnd() + "...";
+  }
+
+  function hasArabicCharacters(value) {
+    return typeof value === "string" && ARABIC_CHARACTER_PATTERN.test(value);
   }
 
   function getDateValue(rawValue) {
@@ -93,15 +98,21 @@
     const details = [];
 
     if (notification.type === "post_tip" && notification.tip_amount > 0) {
-      details.push("Tip: " + formatCurrency(notification.tip_amount));
+      details.push(escapeHtml("Tip: " + formatCurrency(notification.tip_amount)));
     }
 
     if (notification.type === "post_like" && notification.likes_count > 0) {
-      details.push("Total likes: " + String(notification.likes_count));
+      details.push(escapeHtml("Total likes: " + String(notification.likes_count)));
     }
 
     if (notification.post_caption) {
-      details.push("Caption: \"" + trimText(notification.post_caption, 140) + "\"");
+      const captionPreview = trimText(notification.post_caption, 140);
+
+      details.push(
+        hasArabicCharacters(captionPreview) ?
+          'Caption: <span class="arabic-copy" dir="rtl" lang="ar">' + escapeHtml(captionPreview) + "</span>" :
+          escapeHtml("Caption: " + captionPreview)
+      );
     }
 
     return details;
@@ -157,7 +168,7 @@
         '      <div class="mt-3 flex flex-wrap gap-2">' +
           details.map((detail) => (
             '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs metric">' +
-            escapeHtml(detail) +
+            detail +
             "</span>"
           )).join("") +
         "</div>" :

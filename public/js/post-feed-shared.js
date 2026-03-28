@@ -1,5 +1,6 @@
 (function() {
   const POST_LIKE_EARNING_RATE = 0.1;
+  const ARABIC_CHARACTER_PATTERN = /[\u0600-\u06FF\u0750-\u077F\u0870-\u089F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
   function escapeHtml(value) {
     return String(value)
@@ -8,6 +9,33 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function hasArabicCharacters(value) {
+    return typeof value === "string" && ARABIC_CHARACTER_PATTERN.test(value);
+  }
+
+  function getTextDisplayAttributes(value, baseClassName) {
+    const classNames = [];
+
+    if (baseClassName) {
+      classNames.push(baseClassName);
+    }
+
+    if (hasArabicCharacters(value)) {
+      classNames.push("arabic-copy");
+      return [
+        ' dir="rtl"',
+        ' lang="ar"',
+        ' class="' + escapeHtml(classNames.join(" ")) + '"'
+      ].join("");
+    }
+
+    if (!classNames.length) {
+      return "";
+    }
+
+    return ' class="' + escapeHtml(classNames.join(" ")) + '"';
   }
 
   function getDisplayModel(postModel, fallbackModel) {
@@ -378,7 +406,13 @@
         ].join("") :
         "",
       "</div>",
-      safeCaption ? '<p class="mt-4 text-sm sm:text-[15px] leading-7 soft">' + safeCaption + "</p>" : "",
+      safeCaption ?
+        '<p' +
+          getTextDisplayAttributes(post.caption || "", "mt-4 text-sm sm:text-[15px] leading-7 soft") +
+          ">" +
+          safeCaption +
+        "</p>" :
+        "",
       buildPostMediaMarkup(post),
       '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
       settings.enableAdminLikes ?
