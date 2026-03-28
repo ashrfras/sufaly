@@ -5,6 +5,11 @@
   const notificationBadges = document.querySelectorAll("[data-notifications-badge]");
   const protectedPages = new Set(["dashboard", "admin", "notifs", "payouts", "settings"]);
   const page = body ? body.dataset.appPage || "" : "";
+  const pageLoader =
+    window.__SUFALY_PAGE_LOADER__ &&
+    typeof window.__SUFALY_PAGE_LOADER__.complete === "function" ?
+      window.__SUFALY_PAGE_LOADER__ :
+      null;
 
   if (!body) {
     return;
@@ -212,6 +217,11 @@
       }
 
       applyModelBindings(model);
+
+      if (pageLoader) {
+        pageLoader.complete("model");
+      }
+
       await refreshNotificationSummary();
     } catch (error) {
       window.location.replace(getLoginUrl());

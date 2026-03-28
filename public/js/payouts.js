@@ -15,6 +15,11 @@
   const historyEmptyElement = document.querySelector("[data-payout-history-empty]");
   const requestButtonDefaultText = requestButton ? requestButton.textContent.trim() : "Request Payout";
   const LOGIN_URL = "/login?next=" + encodeURIComponent("/payouts");
+  const pageLoader =
+    window.__SUFALY_PAGE_LOADER__ &&
+    typeof window.__SUFALY_PAGE_LOADER__.complete === "function" ?
+      window.__SUFALY_PAGE_LOADER__ :
+      null;
 
   let isLoading = false;
   let isSubmitting = false;
@@ -296,6 +301,10 @@
     } finally {
       isLoading = false;
       setRequestButtonState();
+
+      if (pageLoader) {
+        pageLoader.complete("payouts");
+      }
     }
   }
 

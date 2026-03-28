@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Sufaly Payouts</title>
   <meta name="description" content="Minimal creator payouts page." />
 
@@ -11,6 +11,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/mobile-fixes.css" />
+  <link rel="stylesheet" href="/css/page-loader.css" />
+  <script src="/js/mobile-zoom-lock.js" defer></script>
 
   <style>
     :root{
@@ -118,6 +121,14 @@
   </style>
 </head>
 <body class="min-h-screen" data-app-page="payouts">
+  <div class="page-loader" data-page-loader data-page-loader-tasks="model payouts" aria-hidden="false" role="status" aria-live="polite">
+    <div class="page-loader-card">
+      <div class="page-loader-logo-shell">
+        <img src="/img/logo.png" alt="Sufaly logo" class="page-loader-logo" />
+      </div>
+      <div class="page-loader-text">Loading</div>
+    </div>
+  </div>
   <div class="min-h-screen pb-24 md:pb-8">
     <!-- Top bar -->
     <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
@@ -281,6 +292,7 @@
       </div>
     </nav>
   </div>
+  <script src="/js/page-loader.js"></script>
   <script src="/js/model-app.js"></script>
   <script src="/js/payouts.js"></script>
 </body>

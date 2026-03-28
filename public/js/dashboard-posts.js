@@ -56,6 +56,11 @@
   const totalEarningsAmount = document.getElementById("dashboard-total-earnings");
   const likesEarningsAmount = document.getElementById("dashboard-likes-earnings");
   const tipsEarningsAmount = document.getElementById("dashboard-tips-earnings");
+  const pageLoader =
+    window.__SUFALY_PAGE_LOADER__ &&
+    typeof window.__SUFALY_PAGE_LOADER__.complete === "function" ?
+      window.__SUFALY_PAGE_LOADER__ :
+      null;
 
   if (
     !postFeed ||
@@ -659,6 +664,10 @@
     } finally {
       isFeedLoading = false;
       syncFeedUi();
+
+      if (pageLoader) {
+        pageLoader.complete("feed");
+      }
     }
   }
 
