@@ -392,6 +392,8 @@
 
       const previewUrl = URL.createObjectURL(file);
       previewUrls.push(previewUrl);
+      const safeFileName = escapeHtml(file.name);
+      const itemLabel = currentUploadType === "carousel" ? "Slide " + (index + 1) : "Item " + (index + 1);
 
       let mediaMarkup = "";
 
@@ -399,24 +401,25 @@
         mediaMarkup =
           '<video src="' +
           previewUrl +
-          '" class="w-full aspect-[16/11] rounded-[14px] object-cover" controls preload="metadata"></video>';
+          '" class="preview-media preview-media-video" controls preload="metadata" playsinline></video>';
       } else {
         mediaMarkup =
           '<img src="' +
           previewUrl +
           '" alt="' +
-          escapeHtml(file.name) +
-          '" class="w-full aspect-[16/11] rounded-[14px] object-cover" />';
+          safeFileName +
+          '" class="preview-media" />';
       }
 
       previewTile.innerHTML = [
+        '<div class="preview-media-shell">',
+        '<div class="preview-badge">' + itemLabel + "</div>",
         mediaMarkup,
-        '<div class="mt-3 text-sm font-medium">' + escapeHtml(file.name) + "</div>",
-        '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">Item ' +
-          (index + 1) +
-          " • " +
-          formatFileSize(file.size) +
-          "</div>"
+        "</div>",
+        '<div class="min-w-0">',
+        '<div class="preview-title text-sm font-medium" title="' + safeFileName + '">' + safeFileName + "</div>",
+        '<div class="mt-1 text-xs uppercase tracking-[0.14em] muted">' + formatFileSize(file.size) + "</div>",
+        "</div>"
       ].join("");
 
       mediaPreview.appendChild(previewTile);

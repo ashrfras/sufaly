@@ -144,6 +144,74 @@
     .preview-tile{
       background:rgba(255,255,255,.02);
       border:1px solid var(--line);
+      display:flex;
+      flex-direction:column;
+      gap:.75rem;
+      min-width:0;
+      scroll-snap-align:start;
+    }
+
+    .preview-media-shell{
+      position:relative;
+    }
+
+    .preview-media{
+      width:100%;
+      aspect-ratio:1/1;
+      border-radius:14px;
+      object-fit:cover;
+      background:rgba(255,255,255,.03);
+    }
+
+    .preview-media-video{
+      object-fit:contain;
+      background:rgba(7,7,10,.82);
+    }
+
+    .preview-badge{
+      position:absolute;
+      top:.55rem;
+      left:.55rem;
+      z-index:1;
+      padding:.3rem .5rem;
+      border-radius:999px;
+      border:1px solid var(--line-strong);
+      background:rgba(9,8,12,.78);
+      color:var(--text);
+      font-size:.68rem;
+      line-height:1;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      backdrop-filter:blur(10px);
+    }
+
+    .preview-title{
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
+    .selected-files-panel{
+      overflow:hidden;
+    }
+
+    .media-preview-list{
+      display:flex;
+      gap:.75rem;
+      overflow-x:auto;
+      padding-bottom:.25rem;
+      scroll-snap-type:x proximity;
+      -webkit-overflow-scrolling:touch;
+      scrollbar-width:thin;
+    }
+
+    .media-preview-list::after{
+      content:"";
+      flex:0 0 .125rem;
+    }
+
+    .media-preview-list .preview-tile{
+      flex:0 0 min(72vw, 210px);
     }
 
     .composer-shell{
@@ -195,16 +263,57 @@
 
     .composer-modal-panel{
       width:100%;
-      min-height:100dvh;
+      height:100dvh;
       background:var(--panel);
       border:none;
+      display:flex;
+      flex-direction:column;
       transform:translateY(18px);
       transition:transform .22s ease;
-      overflow:auto;
+      overflow:hidden;
     }
 
     .composer-modal[data-open="true"] .composer-modal-panel{
       transform:translateY(0);
+    }
+
+    .composer-layout{
+      display:flex;
+      flex:1 1 auto;
+      min-height:0;
+      flex-direction:column;
+    }
+
+    .composer-scroll{
+      flex:1 1 auto;
+      min-height:0;
+      overflow-y:auto;
+      overscroll-behavior:contain;
+      padding-bottom:1rem;
+    }
+
+    .composer-action-bar{
+      display:flex;
+      flex-direction:column;
+      gap:.85rem;
+      flex-shrink:0;
+      padding-top:1rem;
+      padding-bottom:calc(1rem + env(safe-area-inset-bottom, 0px));
+      border-top:1px solid var(--line);
+      background:linear-gradient(180deg, rgba(25,23,29,0), rgba(25,23,29,.88) 24%, rgba(25,23,29,.98) 100%);
+      backdrop-filter:blur(18px);
+    }
+
+    .composer-action-meta{
+      min-width:0;
+    }
+
+    .composer-action-status{
+      line-height:1.55;
+    }
+
+    .composer-action-button{
+      box-shadow:0 18px 40px rgba(0,0,0,.24);
     }
 
     .composer-modal-close{
@@ -315,6 +424,34 @@
       background:rgba(255,255,255,.04);
     }
 
+    @media (min-width:640px){
+      .preview-media{
+        aspect-ratio:16/11;
+      }
+
+      .media-preview-list{
+        display:grid;
+        grid-template-columns:repeat(2, minmax(0, 1fr));
+        overflow:visible;
+        scroll-snap-type:none;
+      }
+
+      .media-preview-list::after{
+        display:none;
+      }
+
+      .media-preview-list .preview-tile{
+        flex:auto;
+      }
+
+      .composer-action-bar{
+        flex-direction:row;
+        align-items:center;
+        justify-content:space-between;
+        gap:1rem;
+      }
+    }
+
     @media (min-width:1024px){
       .dashboard-sidebar{
         position:sticky;
@@ -329,11 +466,15 @@
 
       .composer-modal-panel{
         max-width:900px;
-        min-height:auto;
+        height:auto;
         max-height:min(90vh, 920px);
         border:1px solid var(--line);
         border-radius:34px;
         box-shadow:0 30px 80px rgba(0,0,0,.34);
+      }
+
+      .media-preview-list{
+        grid-template-columns:repeat(3, minmax(0, 1fr));
       }
     }
   </style>
@@ -453,73 +594,80 @@
             aria-hidden="true"
           >
             <div class="composer-modal-panel">
-              <section id="composer" class="p-4 sm:p-6 lg:p-7">
-                <div class="flex items-center justify-between gap-3">
-                  <div>
-                    <div id="composer-modal-title" class="text-lg sm:text-xl font-semibold">Create a new post</div>
-                    <div class="mt-1 text-sm soft">Upload media and publish your post right away.</div>
+              <section id="composer" class="composer-layout p-4 sm:p-6 lg:p-7">
+                <div class="composer-scroll">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <div id="composer-modal-title" class="text-lg sm:text-xl font-semibold">Create a new post</div>
+                      <div class="mt-1 text-sm soft">Upload media and publish your post right away.</div>
+                    </div>
+                    <button id="composer-close" type="button" class="composer-modal-close btn-soft text-xl leading-none" aria-label="Close post composer">×</button>
                   </div>
-                  <button id="composer-close" type="button" class="composer-modal-close btn-soft text-xl leading-none" aria-label="Close post composer">×</button>
+
+                  <div class="mt-5 rounded-[28px] panel p-4 sm:p-5 composer-shell">
+                    <div class="flex items-start gap-3">
+                      <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
+
+                      <div class="flex-1 min-w-0">
+                        <label for="post-text" class="sr-only">Share something</label>
+                        <textarea
+                          id="post-text"
+                          rows="4"
+                          class="w-full rounded-[26px] px-4 py-3 btn-soft composer-input composer-textarea text-sm sm:text-[15px] soft"
+                          placeholder="What would you like to share today?"
+                        ></textarea>
+                      </div>
+                    </div>
+
+                    <div class="mt-4 rounded-[22px] panel-2 p-4">
+                      <div class="flex flex-col gap-4">
+                        <div>
+                          <div class="font-medium text-sm">Quick publish</div>
+                          <div class="mt-1 text-sm soft">Choose a post type, upload the media, then publish it right away.</div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                          <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft upload-type-active text-sm font-medium" data-upload-type="photo" aria-pressed="true">Photo</button>
+                          <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="video" aria-pressed="false">Video</button>
+                          <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="carousel" aria-pressed="false">Carousel</button>
+                        </div>
+
+                        <div class="flex flex-col gap-3">
+                          <div>
+                            <div class="text-xs uppercase tracking-[0.14em] muted">Media</div>
+                          </div>
+
+                          <input id="media-input" type="file" class="hidden" accept="image/*" />
+
+                          <button id="media-dropzone" type="button" class="media-dropzone w-full rounded-[20px] p-5 text-left">
+                            <div id="upload-heading" class="font-medium text-sm">Upload a photo</div>
+                            <div id="upload-copy" class="mt-1 text-sm soft">JPG, PNG, WEBP, GIF, or HEIC. Drag files here or choose them manually.</div>
+                          </button>
+                        </div>
+
+                        <div id="selected-files" class="selected-files-panel hidden rounded-[20px] border line p-3 sm:p-4">
+                          <div class="flex items-start justify-between gap-3">
+                            <div>
+                              <div class="font-medium text-sm">Selected media</div>
+                              <div id="selected-meta" class="mt-1 text-xs uppercase tracking-[0.14em] muted"></div>
+                            </div>
+                            <button id="clear-files" type="button" class="px-3 py-2 rounded-xl btn-soft text-sm">Clear</button>
+                          </div>
+                          <div id="media-preview" class="media-preview-list mt-3"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="mt-5 rounded-[28px] panel p-4 sm:p-5 composer-shell">
-                  <div class="flex items-start gap-3">
-                    <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
-
-                    <div class="flex-1 min-w-0">
-                      <label for="post-text" class="sr-only">Share something</label>
-                      <textarea
-                        id="post-text"
-                        rows="4"
-                        class="w-full rounded-[26px] px-4 py-3 btn-soft composer-input composer-textarea text-sm sm:text-[15px] soft"
-                        placeholder="What would you like to share today?"
-                      ></textarea>
-                    </div>
+                <div class="composer-action-bar">
+                  <div class="composer-action-meta">
+                    <div class="text-xs uppercase tracking-[0.14em] muted">Ready to publish</div>
+                    <p id="publish-status" class="composer-action-status mt-1 text-sm muted" aria-live="polite">Choose your media, then publish your post.</p>
                   </div>
 
-                  <div class="mt-4 rounded-[22px] panel-2 p-4">
-                    <div class="flex flex-col gap-4">
-                      <div>
-                        <div class="font-medium text-sm">Quick publish</div>
-                        <div class="mt-1 text-sm soft">Choose a post type, upload the media, then publish it right away.</div>
-                      </div>
-
-                      <div class="grid grid-cols-3 gap-2">
-                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft upload-type-active text-sm font-medium" data-upload-type="photo" aria-pressed="true">Photo</button>
-                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="video" aria-pressed="false">Video</button>
-                        <button type="button" class="upload-type-btn h-11 rounded-xl btn-soft text-sm font-medium" data-upload-type="carousel" aria-pressed="false">Carousel</button>
-                      </div>
-
-                      <div class="flex flex-col gap-3">
-                        <div>
-                          <div class="text-xs uppercase tracking-[0.14em] muted">Media</div>
-                        </div>
-
-                        <input id="media-input" type="file" class="hidden" accept="image/*" />
-
-                        <button id="media-dropzone" type="button" class="media-dropzone w-full rounded-[20px] p-5 text-left">
-                          <div id="upload-heading" class="font-medium text-sm">Upload a photo</div>
-                          <div id="upload-copy" class="mt-1 text-sm soft">JPG, PNG, WEBP, GIF, or HEIC. Drag files here or choose them manually.</div>
-                        </button>
-                      </div>
-
-                      <div id="selected-files" class="hidden rounded-[20px] border line p-3">
-                        <div class="flex items-start justify-between gap-3">
-                          <div>
-                            <div class="font-medium text-sm">Selected media</div>
-                            <div id="selected-meta" class="mt-1 text-xs uppercase tracking-[0.14em] muted"></div>
-                          </div>
-                          <button id="clear-files" type="button" class="px-3 py-2 rounded-xl btn-soft text-sm">Clear</button>
-                        </div>
-                        <div id="media-preview" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
-                      </div>
-
-                      <p id="publish-status" class="text-sm muted" aria-live="polite">Choose your media, then publish your post.</p>
-
-                      <div class="flex justify-end pt-1">
-                        <button id="publish-post" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed">Publish now</button>
-                      </div>
-                    </div>
+                  <div class="flex justify-end">
+                    <button id="publish-post" type="button" class="composer-action-button w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed">Publish now</button>
                   </div>
                 </div>
               </section>
