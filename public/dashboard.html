@@ -386,20 +386,9 @@
             <p class="mt-4 text-sm leading-7 soft" data-model-text="about" data-model-fallback="No bio added yet.">
               No bio added yet.
             </p>
-
-            <div class="mt-5 grid grid-cols-2 gap-3">
-              <div class="metric rounded-2xl p-4">
-                <div class="text-[11px] uppercase tracking-[0.14em] muted">Active</div>
-                <div id="dashboard-active-posts-count" class="mt-2 text-xl font-semibold">0</div>
-              </div>
-              <div class="metric rounded-2xl p-4">
-                <div class="text-[11px] uppercase tracking-[0.14em] muted">Review</div>
-                <div id="dashboard-review-posts-count" class="mt-2 text-xl font-semibold">0</div>
-              </div>
-            </div>
           </section>
 
-          <section class="hidden sm:grid sm:grid-cols-3 lg:grid-cols-1 gap-3">
+          <section class="grid grid-cols-3 lg:grid-cols-1 gap-3">
             <div class="panel rounded-[24px] p-4">
               <div class="text-[11px] uppercase tracking-[0.14em] muted">Total Earnings</div>
               <div id="dashboard-total-earnings" class="mt-2 text-2xl font-semibold gold">$0</div>
@@ -452,7 +441,7 @@
                 <div class="flex items-center justify-between gap-3">
                   <div>
                     <div id="composer-modal-title" class="text-lg sm:text-xl font-semibold">Create a new post</div>
-                    <div class="mt-1 text-sm soft">Upload media and send the post for review.</div>
+                    <div class="mt-1 text-sm soft">Upload media and publish your post right away.</div>
                   </div>
                   <button id="composer-close" type="button" class="composer-modal-close btn-soft text-xl leading-none" aria-label="Close post composer">×</button>
                 </div>
@@ -476,7 +465,7 @@
                     <div class="flex flex-col gap-4">
                       <div>
                         <div class="font-medium text-sm">Quick publish</div>
-                        <div class="mt-1 text-sm soft">Choose a post type, upload the media, then send the post for review.</div>
+                        <div class="mt-1 text-sm soft">Choose a post type, upload the media, then publish it right away.</div>
                       </div>
 
                       <div class="grid grid-cols-3 gap-2">
@@ -509,10 +498,10 @@
                         <div id="media-preview" class="mt-3 grid gap-3 sm:grid-cols-2"></div>
                       </div>
 
-                      <p id="publish-status" class="text-sm muted" aria-live="polite">Choose your media, then send the post for review.</p>
+                      <p id="publish-status" class="text-sm muted" aria-live="polite">Choose your media, then publish your post.</p>
 
                       <div class="flex justify-end pt-1">
-                        <button id="publish-post" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed">Send for review</button>
+                        <button id="publish-post" type="button" class="w-full sm:w-auto px-5 py-3 rounded-xl btn-gold text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed">Publish now</button>
                       </div>
                     </div>
                   </div>
@@ -528,7 +517,7 @@
           <div id="feed-empty" class="hidden panel rounded-[28px] p-6 sm:p-7 text-center">
             <div class="text-lg font-semibold">No posts yet</div>
             <p class="mt-2 text-sm sm:text-[15px] leading-7 soft">
-              Your published and pending submissions will appear here once you start posting.
+              Your posts will appear here once you start publishing.
             </p>
           </div>
 

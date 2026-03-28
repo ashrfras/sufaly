@@ -53,8 +53,6 @@
   const feedLightbox = document.getElementById("feed-lightbox");
   const feedLightboxClose = document.getElementById("feed-lightbox-close");
   const feedLightboxImage = document.getElementById("feed-lightbox-image");
-  const activePostsCount = document.getElementById("dashboard-active-posts-count");
-  const reviewPostsCount = document.getElementById("dashboard-review-posts-count");
   const totalEarningsAmount = document.getElementById("dashboard-total-earnings");
   const likesEarningsAmount = document.getElementById("dashboard-likes-earnings");
   const tipsEarningsAmount = document.getElementById("dashboard-tips-earnings");
@@ -87,13 +85,7 @@
     return;
   }
 
-  const {
-    createPostCard,
-    escapeHtml,
-    getReviewStatusValue,
-    isPostActive,
-    isPostUnderReview
-  } = postFeed;
+  const {createPostCard, escapeHtml} = postFeed;
 
   const POSTS_PAGE_SIZE = 6;
   const publishButtonDefaultText = publishButton.textContent.trim();
@@ -110,8 +102,6 @@
   let lastFocusedElement = null;
   const deletingPostIds = new Set();
   const dashboardStats = {
-    activePosts: 0,
-    reviewPosts: 0,
     totalEarnings: 0,
     likes: 0,
     tips: 0
@@ -203,16 +193,6 @@
     feedStatus.classList.add("muted");
   }
 
-  function normalizeCount(value) {
-    const parsedValue = Number(value);
-
-    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
-      return 0;
-    }
-
-    return Math.round(parsedValue);
-  }
-
   function normalizeAmount(value) {
     const parsedValue = Number(value);
 
@@ -235,14 +215,6 @@
   }
 
   function renderDashboardStats() {
-    if (activePostsCount) {
-      activePostsCount.textContent = String(dashboardStats.activePosts);
-    }
-
-    if (reviewPostsCount) {
-      reviewPostsCount.textContent = String(dashboardStats.reviewPosts);
-    }
-
     if (totalEarningsAmount) {
       totalEarningsAmount.textContent = formatCurrency(dashboardStats.totalEarnings);
     }
@@ -262,31 +234,9 @@
       return;
     }
 
-    dashboardStats.activePosts = normalizeCount(stats.active_posts);
-    dashboardStats.reviewPosts = normalizeCount(stats.review_posts);
     dashboardStats.totalEarnings = normalizeAmount(stats.total_earnings);
     dashboardStats.likes = normalizeAmount(stats.likes);
     dashboardStats.tips = normalizeAmount(stats.tips);
-    renderDashboardStats();
-  }
-
-  function incrementDashboardStatsForPost(post) {
-    if (isPostActive(post)) {
-      dashboardStats.activePosts += 1;
-    } else if (isPostUnderReview(post)) {
-      dashboardStats.reviewPosts += 1;
-    }
-
-    renderDashboardStats();
-  }
-
-  function decrementDashboardStatsForPost(post) {
-    if (isPostActive(post)) {
-      dashboardStats.activePosts = Math.max(0, dashboardStats.activePosts - 1);
-    } else if (isPostUnderReview(post)) {
-      dashboardStats.reviewPosts = Math.max(0, dashboardStats.reviewPosts - 1);
-    }
-
     renderDashboardStats();
   }
 
@@ -367,7 +317,7 @@
       button.disabled = submitting;
     });
 
-    publishButton.textContent = submitting ? "Submitting..." : publishButtonDefaultText;
+    publishButton.textContent = submitting ? "Publishing..." : publishButtonDefaultText;
   }
 
   function clearSelectedFiles(options) {
@@ -378,7 +328,7 @@
     revokePreviewUrls();
 
     if (!options || !options.keepStatus) {
-      setStatus("Choose your media, then send the post for review.");
+      setStatus("Choose your media, then publish your post.");
     }
   }
 
@@ -474,7 +424,7 @@
 
     if (!validFiles.length) {
       clearSelectedFiles({keepStatus: true});
-      setStatus("Choose a valid file for this post type before submitting.", "error");
+      setStatus("Choose a valid file for this post type before publishing.", "error");
       return;
     }
 
@@ -548,7 +498,6 @@
     hasLoadedFeed = true;
     hasFeedError = false;
     feedList.prepend(postElement);
-    incrementDashboardStatsForPost(post);
     setFeedStatus("", "muted");
     syncFeedUi();
   }
@@ -754,7 +703,6 @@
 
     try {
       const result = await requestPostDeletion(postId);
-      decrementDashboardStatsForPost(article.__postData);
       article.remove();
       hasLoadedFeed = true;
       hasFeedError = false;
@@ -787,7 +735,7 @@
     }
   }
 
-  async function submitPostForReview() {
+  async function publishPost() {
     const config = uploadConfigs[currentUploadType];
 
     if (isSubmitting) {
@@ -795,7 +743,7 @@
     }
 
     if (!selectedFiles.length) {
-      setStatus("Choose media before sending your post for review.", "error");
+      setStatus("Choose media before publishing your post.", "error");
       return;
     }
 
@@ -811,7 +759,7 @@
       const prepared = await requestUploadUrls();
       await uploadPreparedFiles(prepared.uploads);
 
-      setStatus("Saving the post and sending it for review...", "muted");
+      setStatus("Saving and publishing your post...", "muted");
       const result = await finalizePost(prepared);
 
       postText.value = "";
@@ -821,7 +769,7 @@
         created_at: new Date().toISOString()
       });
 
-      setStatus(result.message || "Your post has been sent for review.", "success");
+      setStatus(result.message || "Your post has been published.", "success");
       publishButton.blur();
       closeComposerModal();
     } catch (error) {
@@ -832,7 +780,7 @@
       }
 
       setStatus(
-        error && error.message ? error.message : "Unable to submit the post right now.",
+        error && error.message ? error.message : "Unable to publish the post right now.",
         "error"
       );
     } finally {
@@ -968,7 +916,7 @@
     loadPosts({append: true});
   });
 
-  publishButton.addEventListener("click", submitPostForReview);
+  publishButton.addEventListener("click", publishPost);
 
   setUploadType("photo");
   renderDashboardStats();

@@ -640,34 +640,14 @@ function normalizeStoredPost(documentSnapshot) {
   };
 }
 
-function normalizeStoredReviewStatus(value) {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
-}
-
 function isStoredPostDeleted(data) {
   return data && data.is_deleted === true;
-}
-
-function isStoredPostActive(data) {
-  const reviewStatus = normalizeStoredReviewStatus(data.review_status);
-  return data.is_approved === true || reviewStatus === "approved";
-}
-
-function isStoredPostUnderReview(data) {
-  const reviewStatus = normalizeStoredReviewStatus(data.review_status);
-
-  return (
-    !isStoredPostActive(data) &&
-    (reviewStatus === "" || reviewStatus === "pending" || reviewStatus === "in_review" || reviewStatus === "under_review")
-  );
 }
 
 async function getPostDashboardStats(postCollection, modelId) {
   const statsSnapshot = await postCollection
     .where("model_id", "==", modelId)
     .select(
-      "review_status",
-      "is_approved",
       "is_deleted",
       "likes_count",
       "tips_amount"
@@ -694,14 +674,7 @@ async function getPostDashboardStats(postCollection, modelId) {
       return;
     }
 
-    if (isStoredPostActive(data)) {
-      stats.active_posts += 1;
-      return;
-    }
-
-    if (isStoredPostUnderReview(data)) {
-      stats.review_posts += 1;
-    }
+    stats.active_posts += 1;
   });
 
   stats.total_earnings = normalizeAmountMetric(stats.total_earnings);
@@ -1253,9 +1226,8 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       media,
       likes_count: 0,
       tips_amount: 0,
-      review_status: "pending",
-      is_approved: false,
-      is_appoved: false,
+      review_status: "published",
+      is_approved: true,
       is_deleted: false,
       created_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp(),
@@ -1266,7 +1238,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
     sendJson(res, 201, {
       ok: true,
       id: payload.draftId,
-      message: "Your post has been sent for review.",
+      message: "Your post has been published.",
       post: {
         id: payload.draftId,
         post_type: payload.type,
@@ -1276,7 +1248,8 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
         likes_count: 0,
         tips_amount: 0,
         earnings_amount: calculatePostEarningsAmount(0, 0),
-        review_status: "pending",
+        review_status: "published",
+        is_approved: true,
         model: modelSnapshot
       }
     });

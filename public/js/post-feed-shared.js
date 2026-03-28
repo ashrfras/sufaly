@@ -10,24 +10,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  function getReviewStatusValue(post) {
-    return typeof post.review_status === "string" ? post.review_status.trim().toLowerCase() : "";
-  }
-
-  function isPostActive(post) {
-    const reviewStatus = getReviewStatusValue(post);
-    return !!(post && (post.is_approved || reviewStatus === "approved"));
-  }
-
-  function isPostUnderReview(post) {
-    const reviewStatus = getReviewStatusValue(post);
-
-    return (
-      !isPostActive(post) &&
-      (reviewStatus === "" || reviewStatus === "pending" || reviewStatus === "in_review" || reviewStatus === "under_review")
-    );
-  }
-
   function getDisplayModel(postModel, fallbackModel) {
     const activeModel = postModel || fallbackModel || window.__SUFALY_MODEL__ || {};
 
@@ -93,39 +75,6 @@
       formatRelativeTime(post && (post.submitted_at || post.created_at || post.updated_at)) ||
       "Recently"
     );
-  }
-
-  function getReviewStatusConfig(post) {
-    if (isPostActive(post)) {
-      return {
-        label: "Approved",
-        badgeClassName: "text-emerald-300",
-        chipClassName: "text-emerald-300",
-        summary: "Visible on your feed"
-      };
-    }
-
-    const reviewStatus = getReviewStatusValue(post);
-
-    if (
-      reviewStatus === "rejected" ||
-      reviewStatus === "changes_requested" ||
-      reviewStatus === "needs_changes"
-    ) {
-      return {
-        label: "Changes requested",
-        badgeClassName: "text-red-300",
-        chipClassName: "text-red-300",
-        summary: "Review returned"
-      };
-    }
-
-    return {
-      label: "Pending review",
-      badgeClassName: "gold",
-      chipClassName: "gold",
-      summary: "Awaiting approval"
-    };
   }
 
   function parseMetricNumber(value) {
@@ -390,7 +339,6 @@
 
     const settings = options && typeof options === "object" ? options : {};
     const article = document.createElement("article");
-    const postStatus = getReviewStatusConfig(post);
     const displayModel = getDisplayModel(post.model, settings.fallbackModel);
     const safeCaption = escapeHtml(post.caption || "");
     const postId = typeof post.id === "string" ? post.id : "";
@@ -417,9 +365,6 @@
       '<div class="min-w-0">',
       '<div class="flex flex-wrap items-center gap-2">',
       '<div class="font-semibold">' + escapeHtml(displayModel.fullName) + "</div>",
-      '<span class="px-2.5 py-1 rounded-full metric text-[11px] leading-none ' + postStatus.chipClassName + '">' +
-        escapeHtml(postStatus.label) +
-        "</span>",
       "</div>",
       '<div class="mt-1 text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>",
       "</div>",
@@ -463,10 +408,6 @@
     createPostCard,
     escapeHtml,
     getDisplayModel,
-    getPostTimeLabel,
-    getReviewStatusConfig,
-    getReviewStatusValue,
-    isPostActive,
-    isPostUnderReview
+    getPostTimeLabel
   };
 })();
