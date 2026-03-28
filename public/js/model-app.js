@@ -24,6 +24,12 @@
     return typeof value === "string" ? value : "";
   }
 
+  function formatPostCountLabel(value) {
+    const parsedValue = Number(value);
+    const normalizedValue = Number.isFinite(parsedValue) && parsedValue >= 0 ? Math.round(parsedValue) : 0;
+    return normalizedValue === 1 ? "1 post" : normalizedValue.toLocaleString("en-US") + " posts";
+  }
+
   function applyAvatarBindings(model) {
     document.querySelectorAll("[data-model-avatar]").forEach((element) => {
       const imageUrl = getModelValue(model, element.dataset.modelAvatar);
@@ -42,10 +48,16 @@
 
       const image = document.createElement("img");
       image.src = imageUrl;
-      image.alt = getModelValue(model, "full_legal_name") || "Profile image";
+      image.alt = getModelValue(model, "stage_name") || getModelValue(model, "email") || "Profile image";
       image.className = "w-full h-full object-cover block";
       image.loading = "lazy";
       element.appendChild(image);
+    });
+  }
+
+  function applyPostCountBindings(model) {
+    document.querySelectorAll("[data-model-post-count]").forEach((element) => {
+      element.textContent = formatPostCountLabel(model && typeof model === "object" ? model.post_count : 0);
     });
   }
 
@@ -62,6 +74,7 @@
     });
 
     applyAvatarBindings(model);
+    applyPostCountBindings(model);
     document.dispatchEvent(new CustomEvent("sufaly:model-applied", {
       detail: {
         model

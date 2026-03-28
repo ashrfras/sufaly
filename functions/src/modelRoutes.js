@@ -17,6 +17,7 @@ const {
 } = require("./auth");
 
 const MODEL_COLLECTION = "model";
+const POST_COLLECTION = "post";
 const DOWNLOAD_URL_BASE = "https://firebasestorage.googleapis.com/v0/b/";
 const PROFILE_IMAGE_UPLOAD_TTL_MS = 1000 * 60 * 15;
 const MAX_PROFILE_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -365,6 +366,37 @@ function sendError(res, req, error) {
   sendJson(res, statusCode, {error: message});
 }
 
+async function getModelPostCount(modelId) {
+  if (!modelId) {
+    return 0;
+  }
+
+  const snapshot = await getDb()
+    .collection(POST_COLLECTION)
+    .where("model_id", "==", modelId)
+    .select("is_deleted")
+    .get();
+
+  let postCount = 0;
+
+  snapshot.forEach((documentSnapshot) => {
+    const data = documentSnapshot.data() || {};
+
+    if (data.is_deleted !== true) {
+      postCount += 1;
+    }
+  });
+
+  return postCount;
+}
+
+async function buildCurrentModelResponse(model) {
+  return {
+    ...model,
+    post_count: await getModelPostCount(model && model.id ? model.id : "")
+  };
+}
+
 async function updateCurrentModel(req, res) {
   const authenticated = await requireModelAuth(req);
   const payload = parseModelUpdatePayload(req);
@@ -441,7 +473,7 @@ async function updateCurrentModel(req, res) {
   sendJson(res, 200, {
     ok: true,
     message: "Settings saved successfully.",
-    model: normalizeModelDocument(updatedSnapshot)
+    model: await buildCurrentModelResponse(normalizeModelDocument(updatedSnapshot))
   });
 }
 
@@ -459,7 +491,7 @@ const getCurrentModel = functions.region("us-central1").https.onRequest(async (r
       setNoStore(res);
       sendJson(res, 200, {
         ok: true,
-        model: authenticated.model
+        model: await buildCurrentModelResponse(authenticated.model)
       });
       return;
     }

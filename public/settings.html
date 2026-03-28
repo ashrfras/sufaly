@@ -159,8 +159,8 @@
             <div class="flex items-center gap-4">
               <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
               <div class="min-w-0">
-                <div class="text-lg font-semibold" data-model-text="full_legal_name">Creator</div>
-                <div class="mt-1 text-sm muted" data-model-text="handle">@creator</div>
+                <div class="text-lg font-semibold" data-model-text="stage_name" data-model-fallback="Creator">Creator</div>
+                <div class="mt-1 text-sm muted" data-model-post-count>0 posts</div>
               </div>
             </div>
 
@@ -221,17 +221,6 @@
 
             <div class="mt-6 grid sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium mb-2">Legal Name</label>
-                <input
-                  type="text"
-                  value=""
-                  data-model-value="full_legal_name"
-                  class="field w-full h-12 rounded-xl px-4 text-sm"
-                  placeholder="Enter your legal name"
-                />
-              </div>
-
-              <div>
                 <label class="block text-sm font-medium mb-2">Stage Name</label>
                 <input
                   type="text"
@@ -239,17 +228,6 @@
                   data-model-value="stage_name"
                   class="field w-full h-12 rounded-xl px-4 text-sm"
                   placeholder="Enter your stage name"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-2">Country</label>
-                <input
-                  type="text"
-                  value=""
-                  data-model-value="country"
-                  class="field w-full h-12 rounded-xl px-4 text-sm"
-                  placeholder="Enter your country"
                 />
               </div>
 
@@ -297,6 +275,28 @@
             </div>
 
             <div class="mt-6 space-y-4">
+              <div>
+                <label class="block text-sm font-medium mb-2">Legal Name</label>
+                <input
+                  type="text"
+                  value=""
+                  data-model-value="full_legal_name"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your legal name"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-2">Country</label>
+                <input
+                  type="text"
+                  value=""
+                  data-model-value="country"
+                  class="field w-full h-12 rounded-xl px-4 text-sm"
+                  placeholder="Enter your country"
+                />
+              </div>
+
               <div>
                 <label class="block text-sm font-medium mb-2">Crypto Wallet Address</label>
                 <input

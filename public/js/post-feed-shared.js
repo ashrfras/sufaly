@@ -15,12 +15,10 @@
 
     return {
       fullName:
-        activeModel.full_legal_name ||
         activeModel.stage_name ||
         activeModel.email ||
         "Creator",
       initials: activeModel.initials || "S",
-      handle: typeof activeModel.handle === "string" ? activeModel.handle : "",
       profileImageUrl:
         typeof activeModel.profile_image_url === "string" ? activeModel.profile_image_url : ""
     };
@@ -345,13 +343,7 @@
     const likeCount = formatCount(getPostLikeCount(post));
     const tipsAmount = formatCurrency(getPostTipsAmount(post));
     const earningsAmount = formatCurrency(getPostEarningsAmount(post));
-    const metaParts = [];
-
-    if (displayModel.handle) {
-      metaParts.push(escapeHtml(displayModel.handle));
-    }
-
-    metaParts.push(escapeHtml(getPostTimeLabel(post)));
+    const metaParts = [escapeHtml(getPostTimeLabel(post))];
 
     article.className = "panel rounded-[28px] overflow-hidden";
     article.dataset.postId = postId;

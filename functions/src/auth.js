@@ -188,11 +188,9 @@ function buildHandle(modelData) {
 
 function buildInitials(modelData) {
   const source =
-    typeof modelData.full_legal_name === "string" && modelData.full_legal_name.trim() ?
-      modelData.full_legal_name :
-      typeof modelData.stage_name === "string" && modelData.stage_name.trim() ?
-        modelData.stage_name :
-        typeof modelData.email === "string" ? modelData.email : "S";
+    typeof modelData.stage_name === "string" && modelData.stage_name.trim() ?
+      modelData.stage_name :
+      typeof modelData.email === "string" ? modelData.email : "S";
 
   const parts = source.trim().split(/\s+/).filter(Boolean);
 
