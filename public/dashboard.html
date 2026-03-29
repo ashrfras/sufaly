@@ -424,6 +424,29 @@
       background:rgba(255,255,255,.04);
     }
 
+    .post-focus-target{
+      border-color:var(--line-strong);
+      box-shadow:0 0 0 1px rgba(196,144,73,.24), 0 0 0 8px rgba(196,144,73,.12), 0 24px 56px rgba(0,0,0,.24);
+      animation:post-focus-pulse 1.8s ease;
+    }
+
+    @keyframes post-focus-pulse{
+      0%{
+        transform:translateY(0);
+        box-shadow:0 0 0 0 rgba(196,144,73,0), 0 18px 40px rgba(0,0,0,.16);
+      }
+
+      30%{
+        transform:translateY(-2px);
+        box-shadow:0 0 0 1px rgba(196,144,73,.28), 0 0 0 12px rgba(196,144,73,.15), 0 28px 64px rgba(0,0,0,.26);
+      }
+
+      100%{
+        transform:translateY(0);
+        box-shadow:0 0 0 1px rgba(196,144,73,.24), 0 0 0 8px rgba(196,144,73,.12), 0 24px 56px rgba(0,0,0,.24);
+      }
+    }
+
     @media (min-width:640px){
       .preview-media{
         aspect-ratio:16/11;

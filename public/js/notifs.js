@@ -144,12 +144,25 @@
     ].join("");
   }
 
+  function getNotificationHref(notification) {
+    const postId =
+      notification && typeof notification.post_id === "string" ?
+        notification.post_id.trim() :
+        "";
+
+    if (!postId) {
+      return "";
+    }
+
+    return "/dashboard?post_id=" + encodeURIComponent(postId);
+  }
+
   function renderNotification(notification) {
     const details = buildNotificationDetails(notification);
     const relativeDate = getRelativeDateLabel(notification.created_at);
-
-    return [
-      '<article class="panel rounded-[26px] p-4 sm:p-5">',
+    const href = getNotificationHref(notification);
+    const cardMarkup = [
+      '<article class="panel rounded-[26px] p-4 sm:p-5 notification-card">',
       '  <div class="flex items-start gap-4">',
       '    <div class="w-12 h-12 rounded-2xl avatar-ring flex items-center justify-center gold shrink-0">',
       buildNotificationIconMarkup(notification),
@@ -176,6 +189,18 @@
       "    </div>",
       "  </div>",
       "</article>"
+    ].join("");
+
+    if (!href) {
+      return cardMarkup;
+    }
+
+    return [
+      '<a href="' + escapeHtml(href) + '" class="notification-link" aria-label="' +
+        escapeHtml((notification.message || "Open notification.") + " Open post.") +
+        '">',
+      cardMarkup,
+      "</a>"
     ].join("");
   }
 

@@ -95,6 +95,7 @@
   const POSTS_PAGE_SIZE = 6;
   const publishButtonDefaultText = publishButton.textContent.trim();
   const loadMoreButtonDefaultText = loadMoreButton.textContent.trim();
+  const requestedPostId = getRequestedPostId();
   let currentUploadType = "photo";
   let selectedFiles = [];
   let previewUrls = [];
@@ -105,6 +106,8 @@
   let hasMorePosts = false;
   let nextPostsCursor = "";
   let lastFocusedElement = null;
+  let hasHandledRequestedPost = false;
+  let postFocusResetTimer = 0;
   const deletingPostIds = new Set();
   const dashboardStats = {
     totalEarnings: 0,
@@ -114,6 +117,113 @@
 
   function getLoginUrl() {
     return "/login?next=" + encodeURIComponent(window.location.pathname || "/dashboard");
+  }
+
+  function getRequestedPostId() {
+    const searchParams = new URLSearchParams(window.location.search);
+    const postId = (searchParams.get("post_id") || "").trim();
+
+    if (postId.length < 6 || postId.length > 160) {
+      return "";
+    }
+
+    return postId;
+  }
+
+  function clearRequestedPostIdFromUrl() {
+    try {
+      const url = new URL(window.location.href);
+
+      if (!url.searchParams.has("post_id")) {
+        return;
+      }
+
+      url.searchParams.delete("post_id");
+      const nextPath =
+        url.pathname +
+        (url.searchParams.toString() ? "?" + url.searchParams.toString() : "") +
+        url.hash;
+
+      window.history.replaceState(window.history.state, "", nextPath);
+    } catch (error) {
+      console.warn("Unable to clear requested post id from the URL", error);
+    }
+  }
+
+  function getFeedArticleByPostId(postId) {
+    return Array.from(feedList.querySelectorAll("article[data-post-id]")).find((article) => (
+      article.dataset.postId === postId
+    )) || null;
+  }
+
+  function focusFeedArticle(article) {
+    if (!article) {
+      return;
+    }
+
+    if (postFocusResetTimer) {
+      window.clearTimeout(postFocusResetTimer);
+      postFocusResetTimer = 0;
+    }
+
+    article.classList.remove("post-focus-target");
+    void article.offsetWidth;
+    article.classList.add("post-focus-target");
+    article.setAttribute("tabindex", "-1");
+
+    try {
+      article.focus({preventScroll: true});
+    } catch (error) {
+      article.focus();
+    }
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    article.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "center"
+    });
+
+    postFocusResetTimer = window.setTimeout(() => {
+      article.classList.remove("post-focus-target");
+    }, 2600);
+  }
+
+  async function focusRequestedPostFromUrl() {
+    if (!requestedPostId || hasHandledRequestedPost) {
+      return;
+    }
+
+    hasHandledRequestedPost = true;
+
+    let article = getFeedArticleByPostId(requestedPostId);
+
+    while (!article && hasMorePosts && !hasFeedError) {
+      const previousCursor = nextPostsCursor;
+
+      await loadPosts({append: true});
+      article = getFeedArticleByPostId(requestedPostId);
+
+      if (!article && previousCursor === nextPostsCursor) {
+        break;
+      }
+    }
+
+    if (article) {
+      focusFeedArticle(article);
+      clearRequestedPostIdFromUrl();
+      return;
+    }
+
+    if (!hasFeedError) {
+      setFeedStatus(
+        "We couldn't find the post linked from that notification. It may have been deleted.",
+        "error"
+      );
+      clearRequestedPostIdFromUrl();
+    }
   }
 
   function isComposerModalOpen() {
@@ -933,5 +1043,10 @@
   setUploadType("photo");
   renderDashboardStats();
   syncFeedUi();
-  loadPosts();
+  async function initializeDashboard() {
+    await loadPosts();
+    await focusRequestedPostFromUrl();
+  }
+
+  initializeDashboard();
 })();
