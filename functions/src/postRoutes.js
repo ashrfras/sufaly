@@ -1,6 +1,11 @@
 const crypto = require("crypto");
 const functions = require("firebase-functions/v1");
 const {getDb, getFirestoreLib, getStorageBucket} = require("./firebase");
+const {
+  POST_IMAGE_DERIVATIVE_OPTIONS,
+  assertSupportedImageContentType,
+  createDisplayImageDerivative
+} = require("./imageDerivatives");
 const {sanitizeMultiline, sanitizeSingleLine, sendJson} = require("./utils");
 const {
   HttpError,
@@ -33,9 +38,9 @@ const MIME_EXTENSION_MAP = {
   "image/jpg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
-  "image/gif": ".gif",
   "image/heic": ".heic",
   "image/heif": ".heif",
+  "image/avif": ".avif",
   "video/mp4": ".mp4",
   "video/quicktime": ".mov",
   "video/webm": ".webm",
@@ -213,6 +218,10 @@ function validateFilesForType(type, files) {
       throw new HttpError(400, "One or more files do not match the selected post type.");
     }
 
+    if (config.mediaPrefix === "image/") {
+      assertSupportedImageContentType(file.contentType, "post image");
+    }
+
     if (file.sizeBytes > config.maxBytes) {
       throw new HttpError(400, "One or more files exceed the allowed upload size.");
     }
@@ -383,7 +392,7 @@ function buildStorageFileName(fileName, contentType, index) {
 }
 
 function buildStoragePath(modelId, draftId, fileName, contentType, index) {
-  return "post/" + modelId + "/" + draftId + "/" + buildStorageFileName(fileName, contentType, index);
+  return "post/" + modelId + "/" + draftId + "/original/" + buildStorageFileName(fileName, contentType, index);
 }
 
 function buildDownloadUrl(bucketName, storagePath, token) {
@@ -447,6 +456,10 @@ function validateStoredObject(type, mediaItem, metadata) {
 
   if (storedSize > config.maxBytes) {
     throw new HttpError(400, "Uploaded media exceeds the allowed size limit.");
+  }
+
+  if (config.mediaPrefix === "image/") {
+    assertSupportedImageContentType(storedContentType, "post image");
   }
 
   if (mediaItem.contentType !== storedContentType) {
@@ -1174,7 +1187,7 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
     const authenticated = await requireModelAuth(req);
     const payload = parseCreatePostPayload(req);
     const bucket = await getStorageBucket();
-    const expectedPrefix = "post/" + authenticated.model.id + "/" + payload.draftId + "/";
+    const expectedPrefix = "post/" + authenticated.model.id + "/" + payload.draftId + "/original/";
     const postReference = getDb().collection(POST_COLLECTION).doc(payload.draftId);
     const existingSnapshot = await postReference.get();
 
@@ -1201,16 +1214,41 @@ const createPost = functions.region("us-central1").https.onRequest(async (req, r
       }
 
       const {storedSize, storedContentType} = validateStoredObject(payload.type, item, metadata);
-      const downloadToken = await ensureDownloadToken(fileRef, metadata);
+
+      if (payload.type === "video") {
+        const downloadToken = await ensureDownloadToken(fileRef, metadata);
+
+        return {
+          index,
+          original_name: item.name,
+          storage_path: item.storagePath,
+          bucket: bucket.name,
+          content_type: storedContentType,
+          size_bytes: storedSize,
+          download_url: buildDownloadUrl(bucket.name, item.storagePath, downloadToken.token)
+        };
+      }
+
+      const displayImage = await createDisplayImageDerivative(
+        bucket,
+        item.storagePath,
+        POST_IMAGE_DERIVATIVE_OPTIONS
+      );
+      const displayFileRef = bucket.file(displayImage.storagePath);
+      const [displayMetadata] = await displayFileRef.getMetadata();
+      const downloadToken = await ensureDownloadToken(displayFileRef, displayMetadata);
 
       return {
         index,
         original_name: item.name,
-        storage_path: item.storagePath,
+        original_storage_path: item.storagePath,
+        original_content_type: storedContentType,
+        original_size_bytes: storedSize,
+        storage_path: displayImage.storagePath,
         bucket: bucket.name,
-        content_type: storedContentType,
-        size_bytes: storedSize,
-        download_url: buildDownloadUrl(bucket.name, item.storagePath, downloadToken.token)
+        content_type: displayImage.contentType,
+        size_bytes: displayImage.sizeBytes,
+        download_url: buildDownloadUrl(bucket.name, displayImage.storagePath, downloadToken.token)
       };
     }));
 

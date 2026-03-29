@@ -1,13 +1,23 @@
 (function() {
   const postFeed = window.__SUFALY_POST_FEED__;
+  const IMAGE_FILE_ACCEPT = "image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif,image/avif";
+  const SUPPORTED_IMAGE_CONTENT_TYPES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "image/avif"
+  ]);
   const uploadConfigs = {
     photo: {
-      accept: "image/*",
+      accept: IMAGE_FILE_ACCEPT,
       multiple: false,
       minFiles: 1,
       maxFiles: 1,
       title: "Upload a photo",
-      description: "JPG, PNG, WEBP, GIF, or HEIC. Choose one image for this post.",
+      description: "JPG, PNG, WEBP, HEIC, HEIF, or AVIF. GIF is not supported.",
       postLabel: "Photo Post"
     },
     video: {
@@ -20,12 +30,12 @@
       postLabel: "Video Post"
     },
     carousel: {
-      accept: "image/*",
+      accept: IMAGE_FILE_ACCEPT,
       multiple: true,
       minFiles: 2,
       maxFiles: 10,
       title: "Upload a carousel",
-      description: "Select between 2 and 10 images for a carousel submission.",
+      description: "Select 2 to 10 JPG, PNG, WEBP, HEIC, HEIF, or AVIF images. GIF is not supported.",
       postLabel: "Carousel"
     }
   };
@@ -191,6 +201,25 @@
     }, 2600);
   }
 
+  function scheduleFeedArticleFocus(article) {
+    if (!article) {
+      return;
+    }
+
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          focusFeedArticle(article);
+        });
+      });
+      return;
+    }
+
+    window.setTimeout(() => {
+      focusFeedArticle(article);
+    }, 32);
+  }
+
   async function focusRequestedPostFromUrl() {
     if (!requestedPostId || hasHandledRequestedPost) {
       return;
@@ -212,7 +241,7 @@
     }
 
     if (article) {
-      focusFeedArticle(article);
+      scheduleFeedArticleFocus(article);
       clearRequestedPostIdFromUrl();
       return;
     }
@@ -469,12 +498,15 @@
   function getValidFiles(fileList) {
     const items = Array.from(fileList || []);
     const config = uploadConfigs[currentUploadType];
+    const supportedFiles = currentUploadType === "video" ?
+      items.filter((file) => file.type.startsWith("video/")) :
+      items.filter((file) => SUPPORTED_IMAGE_CONTENT_TYPES.has((file.type || "").toLowerCase()));
 
-    if (currentUploadType === "video") {
-      return items.filter((file) => file.type.startsWith("video/")).slice(0, config.maxFiles);
-    }
-
-    return items.filter((file) => file.type.startsWith("image/")).slice(0, config.maxFiles);
+    return {
+      files: supportedFiles.slice(0, config.maxFiles),
+      unsupportedCount: Math.max(0, items.length - supportedFiles.length),
+      overflowCount: Math.max(0, supportedFiles.length - config.maxFiles)
+    };
   }
 
   function renderSelectedFiles() {
@@ -537,12 +569,18 @@
   }
 
   function updateSelectedFiles(fileList) {
-    const validFiles = getValidFiles(fileList);
+    const validation = getValidFiles(fileList);
+    const validFiles = validation.files;
     const config = uploadConfigs[currentUploadType];
 
     if (!validFiles.length) {
       clearSelectedFiles({keepStatus: true});
-      setStatus("Choose a valid file for this post type before publishing.", "error");
+      setStatus(
+        currentUploadType === "video" ?
+          "Choose a valid file for this post type before publishing." :
+          "Choose a JPG, PNG, WEBP, HEIC, HEIF, or AVIF image. GIF is not supported.",
+        "error"
+      );
       return;
     }
 
@@ -550,7 +588,26 @@
     renderSelectedFiles();
 
     if (validFiles.length < config.minFiles) {
-      setStatus("Carousel posts need at least two images.", "error");
+      setStatus("Carousel posts need at least two supported images.", "error");
+      return;
+    }
+
+    if (validation.unsupportedCount > 0 && currentUploadType !== "video") {
+      setStatus(
+        validation.unsupportedCount +
+          " unsupported file" +
+          (validation.unsupportedCount > 1 ? "s were" : " was") +
+          " skipped. GIF is not supported.",
+        "muted"
+      );
+      return;
+    }
+
+    if (validation.overflowCount > 0) {
+      setStatus(
+        "Only the first " + config.maxFiles + " file" + (config.maxFiles > 1 ? "s were" : " was") + " kept.",
+        "muted"
+      );
       return;
     }
 
@@ -610,7 +667,7 @@
     const postElement = createPostElement(post);
 
     if (!postElement) {
-      return;
+      return null;
     }
 
     hasLoadedFeed = true;
@@ -618,6 +675,7 @@
     feedList.prepend(postElement);
     setFeedStatus("", "muted");
     syncFeedUi();
+    return postElement;
   }
 
   async function parseJson(response) {
@@ -886,14 +944,22 @@
 
       postText.value = "";
       clearSelectedFiles({keepStatus: true});
-      prependPostToFeed({
+      const publishedPostElement = prependPostToFeed({
         ...result.post,
         created_at: new Date().toISOString()
       });
 
       setStatus(result.message || "Your post has been published.", "success");
+      setFeedStatus(result.message || "Your post has been published.", "success");
+      setSubmittingState(false);
       publishButton.blur();
       closeComposerModal();
+
+      if (publishedPostElement) {
+        scheduleFeedArticleFocus(publishedPostElement);
+      }
+
+      return;
     } catch (error) {
       if (error && error.status === 401) {
         document.body.classList.remove("composer-modal-open");
@@ -906,7 +972,9 @@
         "error"
       );
     } finally {
-      setSubmittingState(false);
+      if (isSubmitting) {
+        setSubmittingState(false);
+      }
     }
   }
 

@@ -2,6 +2,12 @@ const crypto = require("crypto");
 const functions = require("firebase-functions/v1");
 const {getDb, getFirestoreLib, getStorageBucket} = require("./firebase");
 const {
+  PROFILE_IMAGE_DERIVATIVE_OPTIONS,
+  assertSupportedImageContentType,
+  createDisplayImageDerivative,
+  validateStoredImageMetadata
+} = require("./imageDerivatives");
+const {
   sanitizeMultiline,
   sanitizeSingleLine,
   sendJson,
@@ -37,7 +43,6 @@ const PROFILE_IMAGE_EXTENSION_MAP = {
   "image/jpg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
-  "image/gif": ".gif",
   "image/heic": ".heic",
   "image/heif": ".heif",
   "image/avif": ".avif"
@@ -105,7 +110,7 @@ function getFileExtension(fileName, contentType) {
 }
 
 function buildProfileImageStoragePath(modelId, fileName, contentType) {
-  return "profile/" + modelId + "/" + crypto.randomUUID() + getFileExtension(fileName, contentType);
+  return "profile/" + modelId + "/original/" + crypto.randomUUID() + getFileExtension(fileName, contentType);
 }
 
 function buildDownloadUrl(bucketName, storagePath, token) {
@@ -213,21 +218,10 @@ async function ensureDownloadToken(fileRef, metadata) {
 }
 
 function validateStoredProfileImage(metadata) {
-  const storedSize = Number.parseInt(metadata.size, 10);
-  const storedContentType =
-    typeof metadata.contentType === "string" ? metadata.contentType.toLowerCase() : "";
-
-  if (!storedContentType.startsWith("image/")) {
-    throw new HttpError(400, "Uploaded profile image must be an image file.");
-  }
-
-  if (!Number.isFinite(storedSize) || storedSize <= 0) {
-    throw new HttpError(400, "Uploaded profile image is empty or unavailable.");
-  }
-
-  if (storedSize > MAX_PROFILE_IMAGE_BYTES) {
-    throw new HttpError(400, "Uploaded profile image exceeds the allowed size limit.");
-  }
+  return validateStoredImageMetadata(metadata, {
+    label: "Profile image",
+    maxBytes: MAX_PROFILE_IMAGE_BYTES
+  });
 }
 
 function parseProfileImageUploadPayload(req) {
@@ -252,6 +246,8 @@ function parseProfileImageUploadPayload(req) {
   if (!contentType.startsWith("image/")) {
     throw new HttpError(400, "Profile image must be an image file.");
   }
+
+  assertSupportedImageContentType(contentType, "Profile image");
 
   if (sizeBytes > MAX_PROFILE_IMAGE_BYTES) {
     throw new HttpError(400, "Profile image exceeds the 10 MB size limit.");
@@ -323,7 +319,7 @@ async function resolveStoredProfileImage(bucket, modelId, storagePath) {
     throw new HttpError(400, "Profile image path is required.");
   }
 
-  const expectedPrefix = "profile/" + modelId + "/";
+  const expectedPrefix = "profile/" + modelId + "/original/";
 
   if (!storagePath.startsWith(expectedPrefix)) {
     throw new HttpError(403, "Profile image does not belong to the current account.");
@@ -338,20 +334,33 @@ async function resolveStoredProfileImage(bucket, modelId, storagePath) {
 
   const [metadata] = await fileRef.getMetadata();
   validateStoredProfileImage(metadata);
-  const {token} = await ensureDownloadToken(fileRef, metadata);
+  const displayImage = await createDisplayImageDerivative(
+    bucket,
+    storagePath,
+    PROFILE_IMAGE_DERIVATIVE_OPTIONS
+  );
+  const displayFileRef = bucket.file(displayImage.storagePath);
+  const [displayMetadata] = await displayFileRef.getMetadata();
+  const {token} = await ensureDownloadToken(displayFileRef, displayMetadata);
 
   return {
-    storagePath,
-    downloadUrl: buildDownloadUrl(bucket.name, storagePath, token)
+    originalStoragePath: storagePath,
+    storagePath: displayImage.storagePath,
+    downloadUrl: buildDownloadUrl(bucket.name, displayImage.storagePath, token)
   };
 }
 
-async function deletePreviousProfileImage(bucket, previousStoragePath, nextStoragePath) {
-  if (!previousStoragePath || previousStoragePath === nextStoragePath) {
-    return;
-  }
+async function deletePreviousProfileImageAssets(bucket, previousPaths, nextPaths) {
+  const nextPathSet = new Set((Array.isArray(nextPaths) ? nextPaths : []).filter(Boolean));
+  const uniquePreviousPaths = Array.from(new Set((Array.isArray(previousPaths) ? previousPaths : []).filter(Boolean)));
 
-  await bucket.file(previousStoragePath).delete({ignoreNotFound: true}).catch(() => {});
+  await Promise.all(uniquePreviousPaths.map(async (storagePath) => {
+    if (nextPathSet.has(storagePath)) {
+      return;
+    }
+
+    await bucket.file(storagePath).delete({ignoreNotFound: true}).catch(() => {});
+  }));
 }
 
 function sendError(res, req, error) {
@@ -415,6 +424,8 @@ async function updateCurrentModel(req, res) {
   const updates = {
     updated_at: FieldValue.serverTimestamp()
   };
+  let nextProfileImageOriginalPath =
+    typeof currentData.profile_image_original_path === "string" ? currentData.profile_image_original_path : "";
   let nextProfileImagePath =
     typeof currentData.profile_image_path === "string" ? currentData.profile_image_path : "";
   let nextProfileImageUrl =
@@ -454,17 +465,22 @@ async function updateCurrentModel(req, res) {
       authenticated.model.id,
       payload.profileImageStoragePath
     );
+    nextProfileImageOriginalPath = profileImage.originalStoragePath;
     nextProfileImagePath = profileImage.storagePath;
     nextProfileImageUrl = profileImage.downloadUrl;
+    updates.profile_image_original_path = nextProfileImageOriginalPath;
     updates.profile_image_path = nextProfileImagePath;
     updates.profile_image_url = nextProfileImageUrl;
   }
 
   await modelRef.set(updates, {merge: true});
-  await deletePreviousProfileImage(
+  await deletePreviousProfileImageAssets(
     bucket,
-    typeof currentData.profile_image_path === "string" ? currentData.profile_image_path : "",
-    nextProfileImagePath
+    [
+      typeof currentData.profile_image_path === "string" ? currentData.profile_image_path : "",
+      typeof currentData.profile_image_original_path === "string" ? currentData.profile_image_original_path : ""
+    ],
+    [nextProfileImagePath, nextProfileImageOriginalPath]
   );
 
   const updatedSnapshot = await modelRef.get();

@@ -8,6 +8,15 @@
   const previewFallback = document.querySelector("[data-settings-avatar-fallback]");
   const valueFields = Array.from(document.querySelectorAll("[data-model-value]"));
   const MAX_PROFILE_IMAGE_BYTES = 10 * 1024 * 1024;
+  const SUPPORTED_PROFILE_IMAGE_TYPES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "image/avif"
+  ]);
   const LOGIN_URL = "/login?next=" + encodeURIComponent("/settings");
 
   let isSaving = false;
@@ -236,6 +245,16 @@
 
     if (!file.type || !file.type.startsWith("image/")) {
       throw new Error("Profile image must be an image file.");
+    }
+
+    const normalizedContentType = file.type.toLowerCase();
+
+    if (normalizedContentType === "image/gif") {
+      throw new Error("GIF profile images are not supported.");
+    }
+
+    if (!SUPPORTED_PROFILE_IMAGE_TYPES.has(normalizedContentType)) {
+      throw new Error("Profile image must be JPG, PNG, WEBP, HEIC, HEIF, or AVIF.");
     }
 
     if (file.size > MAX_PROFILE_IMAGE_BYTES) {
