@@ -1,6 +1,6 @@
-const STATIC_CACHE = "sufaly-static-v2";
-const RUNTIME_CACHE = "sufaly-runtime-v2";
-const IMAGE_CACHE = "sufaly-images-v2";
+const STATIC_CACHE = "sufaly-static-v3";
+const RUNTIME_CACHE = "sufaly-runtime-v3";
+const IMAGE_CACHE = "sufaly-images-v3";
 
 const APP_SHELL_ROUTES = [
   "/",
@@ -40,6 +40,9 @@ const STATIC_ASSETS = [
   "/js/pwa.js",
   "/js/settings.js",
   "/site.webmanifest",
+  "/favicon.ico",
+  "/favicon-32x32.png",
+  "/favicon-16x16.png",
   "/img/apple-touch-icon.png",
   "/img/icon-192.png",
   "/img/icon-512.png",
@@ -135,7 +138,7 @@ function normalizeRouteKey(requestUrl) {
 }
 
 function isImageRequest(request, url) {
-  return request.destination === "image" || /\.(?:png|jpg|jpeg|gif|svg|webp)$/i.test(url.pathname);
+  return request.destination === "image" || /\.(?:png|jpg|jpeg|gif|svg|webp|ico)$/i.test(url.pathname);
 }
 
 function isAppAssetRequest(url) {
