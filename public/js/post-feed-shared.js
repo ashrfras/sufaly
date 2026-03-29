@@ -379,6 +379,104 @@
     return escapeHtml(displayModel.initials);
   }
 
+  function getPostMenuItems(post, settings) {
+    const resolvedItems =
+      settings && typeof settings.getMenuItems === "function" ?
+        settings.getMenuItems(post) :
+      settings && Array.isArray(settings.menuItems) ?
+        settings.menuItems :
+        null;
+
+    if (Array.isArray(resolvedItems)) {
+      return resolvedItems.filter((item) => {
+        return item && typeof item === "object" && typeof item.label === "string" && item.label.trim();
+      });
+    }
+
+    if (settings && settings.showActions) {
+      return [
+        {
+          kind: "delete",
+          label: "Delete",
+          className: "text-red-300"
+        }
+      ];
+    }
+
+    return [];
+  }
+
+  function buildPostMenuItemMarkup(item, postId) {
+    if (!item || typeof item !== "object") {
+      return "";
+    }
+
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+
+    if (!label) {
+      return "";
+    }
+
+    const extraClassName =
+      typeof item.className === "string" && item.className.trim() ?
+        " " + item.className.trim() :
+        "";
+
+    if (typeof item.href === "string" && item.href.trim()) {
+      const downloadName =
+        typeof item.downloadName === "string" && item.downloadName.trim() ? item.downloadName.trim() : "";
+
+      return (
+        '<a href="' +
+        escapeHtml(item.href.trim()) +
+        '" class="post-menu-item block' +
+        escapeHtml(extraClassName) +
+        '" data-post-menu-link="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" role="menuitem"' +
+        (downloadName ? ' download="' + escapeHtml(downloadName) + '"' : "") +
+        ">" +
+        escapeHtml(label) +
+        "</a>"
+      );
+    }
+
+    if (item.kind === "delete") {
+      return (
+        '<button type="button" class="post-menu-item' +
+        escapeHtml(extraClassName) +
+        '" data-post-delete="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" role="menuitem">' +
+        escapeHtml(label) +
+        "</button>"
+      );
+    }
+
+    return "";
+  }
+
+  function buildPostMenuMarkup(post, settings, postId) {
+    const menuItems = getPostMenuItems(post, settings);
+
+    if (!menuItems.length) {
+      return "";
+    }
+
+    return [
+      '<div class="shrink-0">',
+      '<div class="relative" data-post-menu="true">',
+      '<button type="button" class="post-menu-trigger btn-soft" data-post-menu-trigger="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" aria-haspopup="menu" aria-expanded="false" aria-label="Open post actions">...</button>',
+      '<div class="post-menu-panel panel rounded-[20px] p-2" data-post-menu-panel="true" data-open="false" role="menu">',
+      menuItems.map((item) => buildPostMenuItemMarkup(item, postId)).join(""),
+      "</div>",
+      "</div>",
+      "</div>"
+    ].join("");
+  }
+
   function createPostCard(post, options) {
     if (!post) {
       return null;
@@ -410,22 +508,7 @@
       '<div class="mt-1 text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>",
       "</div>",
       "</div>",
-      settings.showActions ?
-        [
-          '<div class="shrink-0">',
-          '<div class="relative" data-post-menu="true">',
-          '<button type="button" class="post-menu-trigger btn-soft" data-post-menu-trigger="true" data-post-id="' +
-            escapeHtml(postId) +
-            '" aria-haspopup="menu" aria-expanded="false" aria-label="Open post actions">...</button>',
-          '<div class="post-menu-panel panel rounded-[20px] p-2" data-post-menu-panel="true" data-open="false" role="menu">',
-          '<button type="button" class="post-menu-item text-red-300" data-post-delete="true" data-post-id="' +
-            escapeHtml(postId) +
-            '" role="menuitem">Delete</button>',
-          "</div>",
-          "</div>",
-          "</div>"
-        ].join("") :
-        "",
+      buildPostMenuMarkup(post, settings, postId),
       "</div>",
       safeCaption ?
         '<p' +

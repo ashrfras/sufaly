@@ -96,6 +96,54 @@
     loadMoreButton.textContent = isFeedLoading ? "Loading..." : loadMoreButtonDefaultText;
   }
 
+  function closePostMenu(menuRoot) {
+    if (!menuRoot) {
+      return;
+    }
+
+    const menuTrigger = menuRoot.querySelector("[data-post-menu-trigger]");
+    const menuPanel = menuRoot.querySelector("[data-post-menu-panel]");
+
+    if (menuPanel) {
+      menuPanel.dataset.open = "false";
+    }
+
+    if (menuTrigger) {
+      menuTrigger.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function closeAllPostMenus(exceptMenuRoot) {
+    Array.from(feedList.querySelectorAll("[data-post-menu]")).forEach((menuRoot) => {
+      if (menuRoot !== exceptMenuRoot) {
+        closePostMenu(menuRoot);
+      }
+    });
+  }
+
+  function hasOpenPostMenu() {
+    return !!feedList.querySelector('[data-post-menu-panel][data-open="true"]');
+  }
+
+  function togglePostMenu(menuRoot) {
+    if (!menuRoot) {
+      return;
+    }
+
+    const menuTrigger = menuRoot.querySelector("[data-post-menu-trigger]");
+    const menuPanel = menuRoot.querySelector("[data-post-menu-panel]");
+
+    if (!menuTrigger || !menuPanel) {
+      return;
+    }
+
+    const shouldOpen = menuPanel.dataset.open !== "true";
+    closeAllPostMenus(menuRoot);
+
+    menuPanel.dataset.open = shouldOpen ? "true" : "false";
+    menuTrigger.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+  }
+
   function isFeedLightboxOpen() {
     return feedLightbox.dataset.open === "true";
   }
@@ -211,6 +259,49 @@
     return Math.round((normalizedTipsAmount + (normalizedLikeCount * POST_LIKE_EARNING_RATE)) * 100) / 100;
   }
 
+  function buildAdminOriginalDownloadUrl(postId, mediaIndex) {
+    const params = new URLSearchParams({
+      post_id: postId,
+      media_index: String(mediaIndex)
+    });
+
+    return "/api/posts/admin-download-original?" + params.toString();
+  }
+
+  function buildOriginalDownloadMenuItems(post) {
+    if (!post || typeof post.id !== "string" || !post.id.trim()) {
+      return [];
+    }
+
+    const mediaItems = Array.isArray(post.media) ? post.media : [];
+    const originalMediaItems = mediaItems.reduce((items, mediaItem, mediaIndex) => {
+      if (!mediaItem || mediaItem.original_available !== true) {
+        return items;
+      }
+
+      items.push({
+        mediaIndex,
+        originalName:
+          typeof mediaItem.original_name === "string" && mediaItem.original_name.trim() ?
+            mediaItem.original_name.trim() :
+            ""
+      });
+
+      return items;
+    }, []);
+
+    return originalMediaItems.map((item, index) => {
+      return {
+        label:
+          originalMediaItems.length > 1 ?
+            "Download original " + String(index + 1) :
+            "Download original",
+        href: buildAdminOriginalDownloadUrl(post.id.trim(), item.mediaIndex),
+        downloadName: item.originalName
+      };
+    });
+  }
+
   function setTipStatus(message, tone) {
     tipStatus.textContent = message || "";
     tipStatus.classList.remove("text-red-300", "gold", "muted");
@@ -308,7 +399,8 @@
   function createPostElement(post) {
     const article = createPostCard(post, {
       enableAdminLikes: true,
-      enableAdminTips: true
+      enableAdminTips: true,
+      menuItems: buildOriginalDownloadMenuItems(post)
     });
 
     if (!article) {
@@ -581,6 +673,21 @@
   document.addEventListener("sufaly:model-applied", bootstrapFeed);
 
   feedList.addEventListener("click", (event) => {
+    const menuTrigger = event.target.closest("[data-post-menu-trigger]");
+
+    if (menuTrigger && feedList.contains(menuTrigger)) {
+      event.preventDefault();
+      togglePostMenu(menuTrigger.closest("[data-post-menu]"));
+      return;
+    }
+
+    const menuLink = event.target.closest("[data-post-menu-link]");
+
+    if (menuLink && feedList.contains(menuLink)) {
+      closeAllPostMenus();
+      return;
+    }
+
     const likeButton = event.target.closest("[data-admin-post-like]");
 
     if (likeButton && feedList.contains(likeButton)) {
@@ -604,6 +711,14 @@
     }
 
     openFeedLightbox(image.dataset.imageSrc || image.getAttribute("src"), image.getAttribute("alt"));
+  });
+
+  document.addEventListener("click", (event) => {
+    const menuRoot = event.target.closest("[data-post-menu]");
+
+    if (!menuRoot || !feedList.contains(menuRoot)) {
+      closeAllPostMenus();
+    }
   });
 
   feedLightboxClose.addEventListener("click", closeFeedLightbox);
@@ -632,6 +747,12 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (hasOpenPostMenu()) {
+        event.preventDefault();
+        closeAllPostMenus();
+        return;
+      }
+
       if (isTipModalOpen()) {
         closeTipModal();
         return;

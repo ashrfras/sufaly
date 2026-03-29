@@ -121,6 +121,13 @@
         }
       },
       {
+        "source": "/api/posts/admin-download-original",
+        "function": {
+          "functionId": "adminDownloadOriginalPostMedia",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/delete",
         "function": {
           "functionId": "deletePost",

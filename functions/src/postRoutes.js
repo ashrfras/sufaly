@@ -23,6 +23,7 @@ const ALLOWED_CREATE_KEYS = new Set(["draft_id", "type", "caption", "media"]);
 const ALLOWED_DELETE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_LIKE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_TIP_KEYS = new Set(["post_id", "amount"]);
+const ALLOWED_ADMIN_DOWNLOAD_QUERY_KEYS = new Set(["post_id", "media_index"]);
 const MAX_CAPTION_LENGTH = 2000;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -323,6 +324,20 @@ function parseAdminTipPostPayload(req) {
   };
 }
 
+function normalizeMediaIndex(value) {
+  if (value === undefined || value === null || value === "") {
+    throw new HttpError(400, "Media index is required.");
+  }
+
+  const normalizedValue = String(value).trim();
+
+  if (!/^\d+$/.test(normalizedValue)) {
+    throw new HttpError(400, "Media index must be a non-negative integer.");
+  }
+
+  return Number.parseInt(normalizedValue, 10);
+}
+
 function normalizePageSize(value) {
   if (value === undefined || value === null || value === "") {
     return DEFAULT_POST_PAGE_SIZE;
@@ -366,6 +381,25 @@ function parseListPostsQuery(req) {
   };
 }
 
+function parseAdminDownloadOriginalQuery(req) {
+  const query = req.query && typeof req.query === "object" ? req.query : {};
+  const unknownKeys = Object.keys(query).filter((key) => !ALLOWED_ADMIN_DOWNLOAD_QUERY_KEYS.has(key));
+
+  if (unknownKeys.length) {
+    throw new HttpError(400, "Unexpected query parameters were submitted.");
+  }
+
+  return {
+    postId: sanitizeSingleLine(query.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    }),
+    mediaIndex: normalizeMediaIndex(query.media_index)
+  };
+}
+
 function getFileExtension(fileName, contentType) {
   const normalizedName = typeof fileName === "string" ? fileName.normalize("NFKD") : "";
   const extensionMatch = normalizedName.match(/\.([a-zA-Z0-9]{1,10})$/);
@@ -393,6 +427,37 @@ function buildStorageFileName(fileName, contentType, index) {
 
 function buildStoragePath(modelId, draftId, fileName, contentType, index) {
   return "post/" + modelId + "/" + draftId + "/original/" + buildStorageFileName(fileName, contentType, index);
+}
+
+function sanitizeDownloadFileName(fileName, fallbackName) {
+  const fallback = typeof fallbackName === "string" && fallbackName.trim() ? fallbackName.trim() : "download";
+  const normalizedValue =
+    typeof fileName === "string" && fileName.trim() ?
+      fileName.normalize("NFKC").trim() :
+      "";
+  const safeValue = normalizedValue
+    .replace(/[\/\\?%*:|"<>]/g, "-")
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .trim();
+
+  return safeValue || fallback;
+}
+
+function buildContentDispositionHeader(fileName) {
+  const safeFileName = sanitizeDownloadFileName(fileName, "download");
+  const asciiFallback = safeFileName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, "-")
+    .replace(/["\\]/g, "-")
+    .trim() || "download";
+
+  return (
+    'attachment; filename="' +
+    asciiFallback +
+    '"; filename*=UTF-8\'\'' +
+    encodeURIComponent(safeFileName)
+  );
 }
 
 function buildDownloadUrl(bucketName, storagePath, token) {
@@ -504,7 +569,42 @@ function normalizeStoredMediaItem(item, index) {
     bucket: typeof item.bucket === "string" ? item.bucket : "",
     content_type: typeof item.content_type === "string" ? item.content_type : "",
     size_bytes: Number.isFinite(item.size_bytes) ? item.size_bytes : 0,
+    original_available:
+      typeof item.original_storage_path === "string" && item.original_storage_path.trim().length > 0,
     download_url: typeof item.download_url === "string" ? item.download_url : ""
+  };
+}
+
+function resolveOriginalPostMediaDownload(postData, mediaIndex) {
+  const media = Array.isArray(postData.media) ? postData.media : [];
+
+  if (mediaIndex < 0 || mediaIndex >= media.length) {
+    throw new HttpError(404, "Original media could not be found.");
+  }
+
+  const mediaItem = media[mediaIndex];
+
+  if (!mediaItem || typeof mediaItem !== "object" || Array.isArray(mediaItem)) {
+    throw new HttpError(404, "Original media could not be found.");
+  }
+
+  const storagePath =
+    typeof mediaItem.original_storage_path === "string" ? mediaItem.original_storage_path.trim() : "";
+
+  if (!storagePath) {
+    throw new HttpError(404, "Original media is unavailable for this post.");
+  }
+
+  const contentType =
+    typeof mediaItem.original_content_type === "string" && mediaItem.original_content_type.trim() ?
+      mediaItem.original_content_type.trim() :
+      "application/octet-stream";
+  const fallbackFileName = "original-" + String(mediaIndex + 1) + (getFileExtension("", contentType) || "");
+
+  return {
+    storagePath,
+    contentType,
+    fileName: sanitizeDownloadFileName(mediaItem.original_name, fallbackFileName)
   };
 }
 
@@ -983,6 +1083,64 @@ const listAdminPosts = functions.region("us-central1").https.onRequest(async (re
   }
 });
 
+const adminDownloadOriginalPostMedia = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "GET") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    await requireAdminModelAuth(req);
+    const {postId, mediaIndex} = parseAdminDownloadOriginalQuery(req);
+    const postReference = getDb().collection(POST_COLLECTION).doc(postId);
+    const postSnapshot = await postReference.get();
+
+    if (!postSnapshot.exists) {
+      throw new HttpError(404, "Post could not be found.");
+    }
+
+    const postData = postSnapshot.data() || {};
+
+    if (isStoredPostDeleted(postData)) {
+      throw new HttpError(404, "Post could not be found.");
+    }
+
+    const originalMedia = resolveOriginalPostMediaDownload(postData, mediaIndex);
+    const bucket = await getStorageBucket();
+    const fileRef = bucket.file(originalMedia.storagePath);
+    let fileBuffer;
+
+    try {
+      [fileBuffer] = await fileRef.download();
+    } catch (error) {
+      if (error && (error.code === 404 || error.code === 412)) {
+        throw new HttpError(404, "Original media could not be found.");
+      }
+
+      throw error;
+    }
+
+    setNoStore(res);
+    res.set("Access-Control-Allow-Origin", "*");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    res.set("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.set("Content-Type", originalMedia.contentType);
+    res.set("Content-Disposition", buildContentDispositionHeader(originalMedia.fileName));
+    res.set("Content-Length", String(fileBuffer.length));
+    res.status(200).send(fileBuffer);
+  } catch (error) {
+    console.error("Failed to download original post media from admin", error);
+    sendError(res, req, error);
+  }
+});
+
 const adminLikePost = functions.region("us-central1").https.onRequest(async (req, res) => {
   if (req.method === "OPTIONS") {
     setNoStore(res);
@@ -1356,6 +1514,7 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 });
 
 module.exports = {
+  adminDownloadOriginalPostMedia,
   adminLikePost,
   adminTipPost,
   createPost,
