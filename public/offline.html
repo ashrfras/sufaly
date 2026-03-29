@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Offline | Sufaly</title>
+  <meta name="description" content="Offline page for the Sufaly app." />
+  <meta name="theme-color" content="#19171D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sufaly" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/mobile-fixes.css" />
+  <script src="/js/mobile-zoom-lock.js" defer></script>
+  <script src="/js/pwa.js" defer></script>
+  <style>
+    :root {
+      --bg: #19171D;
+      --panel: #1D1A22;
+      --line: rgba(196, 144, 73, 0.16);
+      --text: #F5F1E8;
+      --muted: #D8D2C6;
+      --gold: #C49049;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at top, rgba(196, 144, 73, 0.16), transparent 36%),
+        linear-gradient(180deg, #1B1920 0%, #19171D 100%);
+      color: var(--text);
+      font-family: "Poppins", "Segoe UI", sans-serif;
+    }
+
+    .card {
+      width: min(100%, 480px);
+      padding: 32px;
+      border-radius: 28px;
+      background: rgba(29, 26, 34, 0.94);
+      border: 1px solid var(--line);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+
+    .logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      display: block;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 2.6rem);
+      line-height: 1.05;
+    }
+
+    p {
+      margin: 18px 0 0;
+      line-height: 1.8;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 18px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      color: var(--text);
+      text-decoration: none;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(196, 144, 73, 0.28);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .button-primary {
+      background: var(--gold);
+      color: #19171D;
+      border-color: var(--gold);
+      font-weight: 600;
+    }
+
+    .button-primary:hover {
+      background: #d49d52;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="/img/icon-192.png" alt="Sufaly" class="logo" />
+    <h1>You're offline.</h1>
+    <p>The app shell is still available, but Sufaly needs a connection for sign-in, notifications, and creator data.</p>
+    <div class="actions">
+      <a href="/login" class="button button-primary">Open Login</a>
+      <a href="/" class="button">Back to Home</a>
+    </div>
+  </main>
+</body>
+</html>

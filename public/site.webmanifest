@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Sufaly",
+  "short_name": "Sufaly",
+  "description": "A private creator platform built for premium access, paid interaction, and creator privacy.",
+  "lang": "en-US",
+  "start_url": "/login?next=%2Fdashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#19171D",
+  "theme_color": "#19171D",
+  "icons": [
+    {
+      "src": "/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
