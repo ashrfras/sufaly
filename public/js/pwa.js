@@ -8,6 +8,7 @@
   var currentMode = "";
   var iosStepsVisible = false;
   var dismissKey = "sufaly-pwa-install-dismissed";
+  var standaloneMediaQuery = null;
   var mobileNavPages = {
     dashboard: true,
     notifs: true,
@@ -15,8 +16,12 @@
     settings: true
   };
 
+  syncDisplayMode();
+  bindDisplayModeListeners();
   registerServiceWorker();
   onReady(function () {
+    syncDisplayMode();
+
     if (canShowManualIosInstall()) {
       showInstallUi("ios");
     }
@@ -59,6 +64,39 @@
 
   function isStandalone() {
     return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  }
+
+  function syncDisplayMode() {
+    var standalone = isStandalone();
+    var root = document.documentElement;
+    var body = document.body;
+
+    if (root) {
+      root.classList.toggle("sufaly-pwa-standalone", standalone);
+      root.setAttribute("data-display-mode", standalone ? "standalone" : "browser");
+    }
+
+    if (body) {
+      body.classList.toggle("sufaly-pwa-standalone", standalone);
+      body.setAttribute("data-display-mode", standalone ? "standalone" : "browser");
+    }
+  }
+
+  function bindDisplayModeListeners() {
+    if (!window.matchMedia) {
+      return;
+    }
+
+    standaloneMediaQuery = window.matchMedia("(display-mode: standalone)");
+
+    if (typeof standaloneMediaQuery.addEventListener === "function") {
+      standaloneMediaQuery.addEventListener("change", syncDisplayMode);
+      return;
+    }
+
+    if (typeof standaloneMediaQuery.addListener === "function") {
+      standaloneMediaQuery.addListener(syncDisplayMode);
+    }
   }
 
   function isIosDevice() {

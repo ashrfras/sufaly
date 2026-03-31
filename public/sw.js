@@ -1,6 +1,6 @@
-const STATIC_CACHE = "sufaly-static-v3";
-const RUNTIME_CACHE = "sufaly-runtime-v3";
-const IMAGE_CACHE = "sufaly-images-v3";
+const STATIC_CACHE = "sufaly-static-v4";
+const RUNTIME_CACHE = "sufaly-runtime-v4";
+const IMAGE_CACHE = "sufaly-images-v4";
 
 const APP_SHELL_ROUTES = [
   "/",
