@@ -444,6 +444,19 @@
       animation:post-focus-pulse 1.8s ease;
     }
 
+    .feed-loading-indicator{
+      min-height:3rem;
+    }
+
+    .feed-loading-dot{
+      width:.65rem;
+      height:.65rem;
+      border-radius:999px;
+      background:var(--gold);
+      box-shadow:0 0 0 0 rgba(196,144,73,.34);
+      animation:feed-loading-pulse 1s ease-in-out infinite;
+    }
+
     @keyframes post-focus-pulse{
       0%{
         transform:translateY(0);
@@ -458,6 +471,20 @@
       100%{
         transform:translateY(0);
         box-shadow:0 0 0 1px rgba(196,144,73,.24), 0 0 0 8px rgba(196,144,73,.12), 0 24px 56px rgba(0,0,0,.24);
+      }
+    }
+
+    @keyframes feed-loading-pulse{
+      0%, 100%{
+        opacity:.45;
+        transform:scale(.85);
+        box-shadow:0 0 0 0 rgba(196,144,73,.22);
+      }
+
+      50%{
+        opacity:1;
+        transform:scale(1);
+        box-shadow:0 0 0 8px rgba(196,144,73,0);
       }
     }
 
@@ -720,6 +747,16 @@
             <p class="mt-2 text-sm sm:text-[15px] leading-7 soft">
               Your posts will appear here once you start publishing.
             </p>
+          </div>
+
+          <div
+            id="feed-loading-indicator"
+            class="feed-loading-indicator hidden mt-4 items-center justify-center gap-3 rounded-2xl border line bg-[rgba(255,255,255,.025)] px-4 py-3 text-sm muted"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="feed-loading-dot" aria-hidden="true"></span>
+            <span>Loading more posts...</span>
           </div>
 
           <div class="mt-4 flex justify-center">
