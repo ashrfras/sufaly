@@ -17,6 +17,7 @@ const {
 
 const POST_COLLECTION = "post";
 const NOTIFICATION_COLLECTION = "notification";
+const PAYOUT_REQUEST_COLLECTION = "payoutr";
 const POST_TYPES = new Set(["photo", "video", "carousel"]);
 const ALLOWED_PREPARE_KEYS = new Set(["type", "files"]);
 const ALLOWED_CREATE_KEYS = new Set(["draft_id", "type", "caption", "media"]);
@@ -557,6 +558,44 @@ function toIsoString(timestampValue) {
   return timestampValue.toDate().toISOString();
 }
 
+function getDateFromTimestamp(value) {
+  if (!value) {
+    return null;
+  }
+
+  if (typeof value.toDate === "function") {
+    return value.toDate();
+  }
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+
+  if (typeof value === "string" || typeof value === "number") {
+    const parsedDate = new Date(value);
+
+    if (!Number.isNaN(parsedDate.getTime())) {
+      return parsedDate;
+    }
+  }
+
+  return null;
+}
+
+function getPayoutRequestDate(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return null;
+  }
+
+  return (
+    getDateFromTimestamp(data.requested_at) ||
+    getDateFromTimestamp(data.created_at) ||
+    getDateFromTimestamp(data.updated_at) ||
+    getDateFromTimestamp(data.paid_at) ||
+    getDateFromTimestamp(data.completed_at)
+  );
+}
+
 function normalizeStoredMediaItem(item, index) {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     return null;
@@ -758,25 +797,63 @@ function isStoredPostDeleted(data) {
 }
 
 async function getPostDashboardStats(postCollection, modelId) {
-  const statsSnapshot = await postCollection
-    .where("model_id", "==", modelId)
-    .select(
-      "is_deleted",
-      "likes_count",
-      "tips_amount"
-    )
-    .get();
+  const db = getDb();
+  const [statsSnapshot, payoutRequestsSnapshot] = await Promise.all([
+    postCollection
+      .where("model_id", "==", modelId)
+      .select(
+        "is_deleted",
+        "likes_count",
+        "tips_amount"
+      )
+      .get(),
+    db.collection(PAYOUT_REQUEST_COLLECTION)
+      .where("model_id", "==", modelId)
+      .get()
+  ]);
+  const latestPayoutRequestDate = payoutRequestsSnapshot.docs.reduce((latestDate, documentSnapshot) => {
+    const requestDate = getPayoutRequestDate(documentSnapshot.data() || {});
+
+    if (!requestDate) {
+      return latestDate;
+    }
+
+    if (!latestDate || requestDate.getTime() > latestDate.getTime()) {
+      return requestDate;
+    }
+
+    return latestDate;
+  }, null);
+
+  let earningEventsSnapshot = null;
+
+  if (latestPayoutRequestDate) {
+    earningEventsSnapshot = await db.collection(NOTIFICATION_COLLECTION)
+      .where("model_id", "==", modelId)
+      .orderBy("created_at", "desc")
+      .get();
+  }
 
   const stats = {
     active_posts: 0,
     review_posts: 0,
     total_earnings: 0,
     likes: 0,
-    tips: 0
+    tips: 0,
+    earnings_since: latestPayoutRequestDate ? latestPayoutRequestDate.toISOString() : ""
   };
 
   statsSnapshot.forEach((documentSnapshot) => {
     const data = documentSnapshot.data() || {};
+
+    if (latestPayoutRequestDate) {
+      if (!isStoredPostDeleted(data)) {
+        stats.active_posts += 1;
+      }
+
+      return;
+    }
+
     const metrics = extractStoredPostMetrics(data);
 
     stats.total_earnings += metrics.earnings_amount;
@@ -789,6 +866,32 @@ async function getPostDashboardStats(postCollection, modelId) {
 
     stats.active_posts += 1;
   });
+
+  if (earningEventsSnapshot) {
+    earningEventsSnapshot.forEach((documentSnapshot) => {
+      const data = documentSnapshot.data() || {};
+      const createdAt = getDateFromTimestamp(data.created_at);
+
+      if (!createdAt || createdAt.getTime() <= latestPayoutRequestDate.getTime()) {
+        return;
+      }
+
+      const eventType =
+        typeof data.event_type === "string" ? data.event_type :
+          typeof data.type === "string" ? data.type :
+            "";
+
+      if (eventType === "post_like") {
+        stats.likes += POST_LIKE_EARNING_RATE;
+      }
+
+      if (eventType === "post_tip") {
+        stats.tips += normalizeAmountMetric(parseMetricNumber(data.tip_amount));
+      }
+    });
+
+    stats.total_earnings = stats.likes + stats.tips;
+  }
 
   stats.total_earnings = normalizeAmountMetric(stats.total_earnings);
   stats.likes = normalizeAmountMetric(stats.likes);
