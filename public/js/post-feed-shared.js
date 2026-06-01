@@ -491,12 +491,7 @@
     const tipsAmount = formatCurrency(getPostTipsAmount(post));
     const earningsAmount = formatCurrency(getPostEarningsAmount(post));
     const metaParts = [escapeHtml(getPostTimeLabel(post))];
-
-    article.className = "panel rounded-[28px] overflow-hidden";
-    article.dataset.postId = postId;
-    article.innerHTML = [
-      '<div class="p-4 sm:p-5">',
-      '<div class="flex items-start justify-between gap-3">',
+    const authorMarkup = settings.hideAuthor ? "" : [
       '<div class="flex items-start gap-3 min-w-0">',
       '<div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0 overflow-hidden">' +
         buildAvatarMarkup(displayModel) +
@@ -507,6 +502,20 @@
       "</div>",
       '<div class="mt-1 text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>",
       "</div>",
+      "</div>"
+    ].join("");
+    const anonymousMetaMarkup = settings.hideAuthor ?
+      '<div class="text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>" :
+      "";
+
+    article.className = "panel rounded-[28px] overflow-hidden";
+    article.dataset.postId = postId;
+    article.innerHTML = [
+      '<div class="p-4 sm:p-5">',
+      '<div class="flex items-start justify-between gap-3">',
+      '<div class="min-w-0">',
+      authorMarkup,
+      anonymousMetaMarkup,
       "</div>",
       buildPostMenuMarkup(post, settings, postId),
       "</div>",
@@ -518,15 +527,17 @@
         "</p>" :
         "",
       buildPostMediaMarkup(post),
-      '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
-      settings.enableAdminLikes ?
-        buildAdminLikeMetricMarkup(postId, likeCount) :
-        buildIconMetricMarkup("likes", "Likes", likeCount),
-      settings.enableAdminTips ?
-        buildAdminTipMetricMarkup(postId, tipsAmount) :
-        buildIconMetricMarkup("tips", "Tips", tipsAmount),
-      buildEarningsMetricMarkup(earningsAmount),
-      "</div>",
+      settings.hideMetrics ? "" : [
+        '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
+        settings.enableAdminLikes ?
+          buildAdminLikeMetricMarkup(postId, likeCount) :
+          buildIconMetricMarkup("likes", "Likes", likeCount),
+        settings.enableAdminTips ?
+          buildAdminTipMetricMarkup(postId, tipsAmount) :
+          buildIconMetricMarkup("tips", "Tips", tipsAmount),
+        buildEarningsMetricMarkup(earningsAmount),
+        "</div>"
+      ].join(""),
       "</div>"
     ].join("");
 

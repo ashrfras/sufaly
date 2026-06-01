@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Sufaly Feed</title>
+  <meta name="description" content="Minimal inspiration feed for Sufaly creators." />
+  <meta name="theme-color" content="#19171D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sufaly" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/mobile-fixes.css" />
+  <link rel="stylesheet" href="/css/page-loader.css" />
+  <script src="/js/mobile-zoom-lock.js" defer></script>
+  <script src="/js/pwa.js" defer></script>
+
+  <style>
+    :root{
+      --bg:#19171D;
+      --panel:#1D1A22;
+      --panel-2:#211E27;
+      --line:rgba(196,144,73,.12);
+      --line-strong:rgba(196,144,73,.22);
+      --gold:#C49049;
+      --text:#F5F1E8;
+      --muted:#AAA2AF;
+      --soft:#D8D1C6;
+    }
+
+    html, body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:'Poppins',sans-serif;
+    }
+
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+    }
+
+    .panel-2{
+      background:var(--panel-2);
+      border:1px solid var(--line);
+    }
+
+    .gold{ color:var(--gold); }
+    .soft{ color:var(--soft); }
+    .muted{ color:var(--muted); }
+    .line{ border-color:var(--line); }
+    .line-strong{ border-color:var(--line-strong); }
+
+    .btn-soft{
+      background:rgba(255,255,255,.02);
+      border:1px solid var(--line);
+      color:var(--text);
+      transition:.18s ease;
+    }
+
+    .btn-soft:hover{
+      background:rgba(255,255,255,.035);
+      border-color:var(--line-strong);
+    }
+
+    .btn-soft[aria-current="page"]{
+      background:rgba(196,144,73,.12);
+      border-color:var(--line-strong);
+      color:var(--gold);
+      box-shadow:inset 0 0 0 1px rgba(196,144,73,.08);
+    }
+
+    .avatar-ring{
+      border:1px solid var(--line-strong);
+      background:rgba(255,255,255,.03);
+    }
+
+    .feed-lightbox{
+      position:fixed;
+      inset:0;
+      z-index:100;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1rem;
+      background:rgba(9,8,12,.82);
+      backdrop-filter:blur(16px);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .2s ease;
+    }
+
+    .feed-lightbox[data-open="true"]{
+      opacity:1;
+      pointer-events:auto;
+    }
+
+    .feed-lightbox-open{
+      overflow:hidden;
+    }
+
+    .feed-lightbox-panel{
+      position:relative;
+      width:auto;
+      max-width:min(96vw, 1200px);
+      max-height:90vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .feed-lightbox-image{
+      display:block;
+      max-width:100%;
+      max-height:90vh;
+      border-radius:28px;
+      border:1px solid var(--line);
+      box-shadow:0 28px 80px rgba(0,0,0,.38);
+      background:rgba(255,255,255,.02);
+    }
+
+    .feed-lightbox-close{
+      position:absolute;
+      top:1rem;
+      right:1rem;
+      z-index:1;
+      width:44px;
+      height:44px;
+      border-radius:999px;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .feed-image-trigger{
+      cursor:zoom-in;
+    }
+
+    .feed-loading-indicator{
+      min-height:3rem;
+    }
+
+    .feed-loading-dot{
+      width:.65rem;
+      height:.65rem;
+      border-radius:999px;
+      background:var(--gold);
+      box-shadow:0 0 0 0 rgba(196,144,73,.34);
+      animation:feed-loading-pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes feed-loading-pulse{
+      0%, 100%{
+        opacity:.45;
+        transform:scale(.85);
+        box-shadow:0 0 0 0 rgba(196,144,73,.22);
+      }
+
+      50%{
+        opacity:1;
+        transform:scale(1);
+        box-shadow:0 0 0 8px rgba(196,144,73,0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen" data-app-page="feed">
+  <div class="page-loader" data-page-loader data-page-loader-tasks="model feed" aria-hidden="false" role="status" aria-live="polite">
+    <div class="page-loader-card">
+      <div class="page-loader-logo-shell">
+        <img src="/img/logo.png" alt="Sufaly logo" class="page-loader-logo" />
+      </div>
+      <div class="page-loader-text">Loading</div>
+    </div>
+  </div>
+
+  <div class="min-h-screen pb-24 md:pb-8">
+    <header class="sticky top-0 z-40 backdrop-blur-xl border-b line bg-[rgba(25,23,29,.88)]">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6">
+        <div class="h-[72px] flex items-center justify-between gap-4">
+          <a href="/dashboard" class="flex items-center gap-3 min-w-0" style="color:inherit;text-decoration:none">
+            <div class="w-11 h-11 rounded-2xl avatar-ring flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.png" alt="Sufaly logo" class="w-full h-full object-contain p-1" />
+            </div>
+            <div class="min-w-0">
+              <div class="font-semibold tracking-[0.02em]">Sufaly</div>
+              <div class="text-[11px] uppercase tracking-[0.16em] muted">Feed</div>
+            </div>
+          </a>
+
+          <div class="flex items-center gap-2">
+            <nav class="hidden md:flex items-center gap-2">
+              <a href="/dashboard" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Dashboard</a>
+              <a href="/payouts" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Payouts</a>
+              <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
+            </nav>
+            <a
+              href="/notifs"
+              data-notifications-link
+              aria-label="Notifications"
+              class="relative h-11 w-11 rounded-xl btn-soft inline-flex items-center justify-center"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
+                <path d="M9 17a3 3 0 0 0 6 0" />
+              </svg>
+              <span data-notifications-badge class="hidden absolute -top-1.5 -right-1.5 min-w-[1.3rem] h-5 px-1 rounded-full bg-[color:var(--gold)] text-[#16131A] text-[11px] font-semibold items-center justify-center">0</span>
+            </a>
+            <button type="button" data-logout class="md:hidden px-4 py-2 rounded-xl btn-soft text-sm font-medium">Logout</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+      <section class="space-y-5 min-w-0">
+        <div id="feed-status" class="hidden px-1 text-sm muted" aria-live="polite"></div>
+
+        <div id="feed-list" class="space-y-5"></div>
+
+        <div id="feed-empty" class="hidden panel rounded-[28px] p-6 sm:p-7 text-center">
+          <div class="text-lg font-semibold">No feed posts yet</div>
+          <p class="mt-2 text-sm sm:text-[15px] leading-7 soft">
+            New inspiration posts will appear here when they are available.
+          </p>
+        </div>
+
+        <div
+          id="feed-loading-indicator"
+          class="feed-loading-indicator hidden mt-4 items-center justify-center gap-3 rounded-2xl border line bg-[rgba(255,255,255,.025)] px-4 py-3 text-sm muted"
+          role="status"
+          aria-live="polite"
+        >
+          <span class="feed-loading-dot" aria-hidden="true"></span>
+          <span>Loading more posts...</span>
+        </div>
+
+        <div class="mt-4 flex justify-center">
+          <button
+            id="load-more-posts"
+            type="button"
+            class="hidden px-5 py-3 rounded-xl btn-soft text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            Load more
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t line bg-[rgba(25,23,29,.94)] backdrop-blur-xl">
+      <div class="grid grid-cols-3 gap-2 px-3 py-3">
+        <a href="/dashboard" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Dashboard
+        </a>
+        <a href="/payouts" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Payouts
+        </a>
+        <a href="/settings" class="h-12 rounded-2xl flex items-center justify-center btn-soft text-sm font-medium">
+          Settings
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <div
+    id="feed-lightbox"
+    class="feed-lightbox"
+    data-open="false"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-label="Expanded image"
+  >
+    <div class="feed-lightbox-panel">
+      <button
+        id="feed-lightbox-close"
+        type="button"
+        class="feed-lightbox-close btn-soft text-xl leading-none"
+        aria-label="Close image viewer"
+      >
+        ×
+      </button>
+      <img id="feed-lightbox-image" class="feed-lightbox-image" alt="" />
+    </div>
+  </div>
+
+  <script src="/js/page-loader.js"></script>
+  <script src="/js/model-app.js"></script>
+  <script src="/js/post-feed-shared.js"></script>
+  <script src="/js/feed.js"></script>
+</body>
+</html>

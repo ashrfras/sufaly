@@ -25,6 +25,7 @@ const ALLOWED_DELETE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_LIKE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_TIP_KEYS = new Set(["post_id", "amount"]);
 const ALLOWED_ADMIN_DOWNLOAD_QUERY_KEYS = new Set(["post_id", "media_index"]);
+const ALLOWED_FEED_MEDIA_QUERY_KEYS = new Set(["post_id", "media_index"]);
 const MAX_CAPTION_LENGTH = 2000;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -401,6 +402,25 @@ function parseAdminDownloadOriginalQuery(req) {
   };
 }
 
+function parseFeedMediaQuery(req) {
+  const query = req.query && typeof req.query === "object" ? req.query : {};
+  const unknownKeys = Object.keys(query).filter((key) => !ALLOWED_FEED_MEDIA_QUERY_KEYS.has(key));
+
+  if (unknownKeys.length) {
+    throw new HttpError(400, "Unexpected query parameters were submitted.");
+  }
+
+  return {
+    postId: sanitizeSingleLine(query.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    }),
+    mediaIndex: normalizeMediaIndex(query.media_index)
+  };
+}
+
 function getFileExtension(fileName, contentType) {
   const normalizedName = typeof fileName === "string" ? fileName.normalize("NFKD") : "";
   const extensionMatch = normalizedName.match(/\.([a-zA-Z0-9]{1,10})$/);
@@ -647,6 +667,103 @@ function resolveOriginalPostMediaDownload(postData, mediaIndex) {
   };
 }
 
+function resolveFeedPostMediaDownload(postData, mediaIndex) {
+  const media = Array.isArray(postData.media) ? postData.media : [];
+
+  if (mediaIndex < 0 || mediaIndex >= media.length) {
+    throw new HttpError(404, "Post media could not be found.");
+  }
+
+  const mediaItem = media[mediaIndex];
+
+  if (!mediaItem || typeof mediaItem !== "object" || Array.isArray(mediaItem)) {
+    throw new HttpError(404, "Post media could not be found.");
+  }
+
+  const storagePath = typeof mediaItem.storage_path === "string" ? mediaItem.storage_path.trim() : "";
+
+  if (!storagePath) {
+    throw new HttpError(404, "Post media is unavailable.");
+  }
+
+  return {
+    storagePath,
+    contentType:
+      typeof mediaItem.content_type === "string" && mediaItem.content_type.trim() ?
+        mediaItem.content_type.trim() :
+        "application/octet-stream"
+  };
+}
+
+function pipeStorageStream(stream, res) {
+  stream.on("error", (error) => {
+    console.error("Post media stream failed", error);
+
+    if (!res.headersSent) {
+      res.status(500).end();
+      return;
+    }
+
+    res.destroy(error);
+  });
+  stream.pipe(res);
+}
+
+async function streamStorageMedia(req, res, fileRef, contentType) {
+  let metadata;
+
+  try {
+    [metadata] = await fileRef.getMetadata();
+  } catch (error) {
+    if (error && (error.code === 404 || error.code === 412)) {
+      throw new HttpError(404, "Post media could not be found.");
+    }
+
+    throw error;
+  }
+
+  const sizeBytes = Number.parseInt(metadata.size, 10);
+  const rangeHeader = typeof req.get === "function" ? req.get("range") || "" : "";
+
+  setNoStore(res);
+  res.set("Accept-Ranges", "bytes");
+  res.set("Content-Type", contentType);
+
+  if (rangeHeader && Number.isFinite(sizeBytes) && sizeBytes > 0) {
+    const rangeMatch = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
+
+    if (!rangeMatch) {
+      res.set("Content-Range", "bytes */" + String(sizeBytes));
+      res.status(416).end();
+      return;
+    }
+
+    const requestedStart = rangeMatch[1] ? Number.parseInt(rangeMatch[1], 10) : 0;
+    const requestedEnd = rangeMatch[2] ? Number.parseInt(rangeMatch[2], 10) : sizeBytes - 1;
+    const start = Number.isFinite(requestedStart) ? requestedStart : 0;
+    const end = Number.isFinite(requestedEnd) ? Math.min(requestedEnd, sizeBytes - 1) : sizeBytes - 1;
+
+    if (start < 0 || end < start || start >= sizeBytes) {
+      res.set("Content-Range", "bytes */" + String(sizeBytes));
+      res.status(416).end();
+      return;
+    }
+
+    res.status(206);
+    res.set("Content-Range", "bytes " + start + "-" + end + "/" + String(sizeBytes));
+    res.set("Content-Length", String(end - start + 1));
+    pipeStorageStream(fileRef.createReadStream({start, end}), res);
+    return;
+  }
+
+  if (Number.isFinite(sizeBytes) && sizeBytes > 0) {
+    res.set("Content-Length", String(sizeBytes));
+  }
+
+  res.status(200);
+  pipeStorageStream(fileRef.createReadStream(), res);
+}
+
 function parseMetricNumber(value) {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
@@ -792,6 +909,33 @@ function normalizeStoredPost(documentSnapshot) {
   };
 }
 
+function normalizeFeedPost(documentSnapshot) {
+  const post = normalizeStoredPost(documentSnapshot);
+
+  delete post.model_id;
+  delete post.model;
+  delete post.likes_count;
+  delete post.tips_amount;
+  delete post.earnings_amount;
+  delete post.review_status;
+  delete post.is_approved;
+
+  post.media = Array.isArray(post.media) ?
+    post.media.map((item, index) => ({
+      index,
+      content_type: typeof item.content_type === "string" ? item.content_type : "",
+      size_bytes: Number.isFinite(item.size_bytes) ? item.size_bytes : 0,
+      download_url:
+        "/api/posts/feed-media?post_id=" +
+        encodeURIComponent(post.id) +
+        "&media_index=" +
+        encodeURIComponent(String(index))
+    })) :
+    [];
+
+  return post;
+}
+
 function isStoredPostDeleted(data) {
   return data && data.is_deleted === true;
 }
@@ -900,7 +1044,7 @@ async function getPostDashboardStats(postCollection, modelId) {
   return stats;
 }
 
-async function resolvePostsCursorSnapshot(postCollection, cursor, modelId) {
+async function resolvePostsCursorSnapshot(postCollection, cursor, modelId, allowedModelIds) {
   if (!cursor) {
     return null;
   }
@@ -917,11 +1061,23 @@ async function resolvePostsCursorSnapshot(postCollection, cursor, modelId) {
     throw new HttpError(403, "Cursor does not belong to the current model.");
   }
 
+  if (
+    Array.isArray(allowedModelIds) &&
+    allowedModelIds.length &&
+    !allowedModelIds.includes(cursorData.model_id)
+  ) {
+    throw new HttpError(403, "Cursor does not belong to this feed.");
+  }
+
   return cursorSnapshot;
 }
 
 async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, options) {
   const modelId = options && typeof options.modelId === "string" ? options.modelId : "";
+  const modelIds =
+    options && Array.isArray(options.modelIds) ?
+      options.modelIds.filter((value) => typeof value === "string" && value) :
+      [];
   const visibleDocuments = [];
   let pageCursorSnapshot = cursorSnapshot || null;
 
@@ -930,6 +1086,12 @@ async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, optio
 
     if (modelId) {
       query = query.where("model_id", "==", modelId);
+    }
+
+    if (!modelId && modelIds.length) {
+      query = modelIds.length === 1 ?
+        query.where("model_id", "==", modelIds[0]) :
+        query.where("model_id", "in", modelIds.slice(0, 30));
     }
 
     query = query.orderBy("created_at", "desc").limit(limit + 1);
@@ -964,6 +1126,16 @@ async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, optio
   }
 
   return visibleDocuments;
+}
+
+async function getAdminModelIds() {
+  const snapshot = await getDb()
+    .collection("model")
+    .where("is_admin", "==", true)
+    .limit(30)
+    .get();
+
+  return snapshot.docs.map((documentSnapshot) => documentSnapshot.id);
 }
 
 function sendError(res, req, error) {
@@ -1182,6 +1354,113 @@ const listAdminPosts = functions.region("us-central1").https.onRequest(async (re
     });
   } catch (error) {
     console.error("Failed to list admin posts", error);
+    sendError(res, req, error);
+  }
+});
+
+const listFeedPosts = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "GET") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    await requireModelAuth(req);
+    const {limit, cursor} = parseListPostsQuery(req);
+    const postCollection = getDb().collection(POST_COLLECTION);
+    const adminModelIds = await getAdminModelIds();
+
+    if (!adminModelIds.length) {
+      setNoStore(res);
+      sendJson(res, 200, {
+        ok: true,
+        posts: [],
+        pagination: {
+          limit,
+          has_more: false,
+          next_cursor: ""
+        }
+      });
+      return;
+    }
+
+    const cursorSnapshot = await resolvePostsCursorSnapshot(
+      postCollection,
+      cursor,
+      "",
+      adminModelIds
+    );
+    const pageDocuments = await listVisiblePostsPage(postCollection, limit, cursorSnapshot, {
+      modelIds: adminModelIds
+    });
+    const hasMore = pageDocuments.length > limit;
+    const visiblePageDocuments = hasMore ? pageDocuments.slice(0, limit) : pageDocuments;
+    const posts = visiblePageDocuments.map(normalizeFeedPost);
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      posts,
+      pagination: {
+        limit,
+        has_more: hasMore,
+        next_cursor:
+          hasMore && visiblePageDocuments.length ?
+            visiblePageDocuments[visiblePageDocuments.length - 1].id :
+            ""
+      }
+    });
+  } catch (error) {
+    console.error("Failed to list feed posts", error);
+    sendError(res, req, error);
+  }
+});
+
+const getFeedPostMedia = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "GET") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    await requireModelAuth(req);
+    const {postId, mediaIndex} = parseFeedMediaQuery(req);
+    const [adminModelIds, postSnapshot] = await Promise.all([
+      getAdminModelIds(),
+      getDb().collection(POST_COLLECTION).doc(postId).get()
+    ]);
+
+    if (!postSnapshot.exists) {
+      throw new HttpError(404, "Post media could not be found.");
+    }
+
+    const postData = postSnapshot.data() || {};
+
+    if (isStoredPostDeleted(postData) || !adminModelIds.includes(postData.model_id)) {
+      throw new HttpError(404, "Post media could not be found.");
+    }
+
+    const media = resolveFeedPostMediaDownload(postData, mediaIndex);
+    const bucket = await getStorageBucket();
+    const fileRef = bucket.file(media.storagePath);
+
+    await streamStorageMedia(req, res, fileRef, media.contentType);
+  } catch (error) {
+    console.error("Failed to load feed post media", error);
     sendError(res, req, error);
   }
 });
@@ -1622,7 +1901,9 @@ module.exports = {
   adminTipPost,
   createPost,
   deletePost,
+  getFeedPostMedia,
   listAdminPosts,
+  listFeedPosts,
   listPosts,
   preparePostUploads
 };

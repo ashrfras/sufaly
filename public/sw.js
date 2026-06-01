@@ -1,6 +1,6 @@
-const STATIC_CACHE = "sufaly-static-v4";
-const RUNTIME_CACHE = "sufaly-runtime-v4";
-const IMAGE_CACHE = "sufaly-images-v4";
+const STATIC_CACHE = "sufaly-static-v5";
+const RUNTIME_CACHE = "sufaly-runtime-v5";
+const IMAGE_CACHE = "sufaly-images-v5";
 
 const APP_SHELL_ROUTES = [
   "/",
@@ -17,6 +17,7 @@ const APP_SHELL_ROUTES = [
   "/guidelines",
   "/success",
   "/dashboard",
+  "/feed",
   "/settings",
   "/payouts",
   "/notifs",
@@ -30,6 +31,7 @@ const STATIC_ASSETS = [
   "/css/site.css",
   "/js/admin-posts.js",
   "/js/dashboard-posts.js",
+  "/js/feed.js",
   "/js/login.js",
   "/js/mobile-zoom-lock.js",
   "/js/model-app.js",

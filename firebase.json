@@ -131,6 +131,20 @@
         }
       },
       {
+        "source": "/api/posts/feed",
+        "function": {
+          "functionId": "listFeedPosts",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/posts/feed-media",
+        "function": {
+          "functionId": "getFeedPostMedia",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/admin-like",
         "function": {
           "functionId": "adminLikePost",

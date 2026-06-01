@@ -3,7 +3,7 @@
   const logoutButtons = document.querySelectorAll("[data-logout]");
   const notificationLinks = document.querySelectorAll("[data-notifications-link]");
   const notificationBadges = document.querySelectorAll("[data-notifications-badge]");
-  const protectedPages = new Set(["dashboard", "admin", "notifs", "payouts", "settings"]);
+  const protectedPages = new Set(["dashboard", "feed", "admin", "notifs", "payouts", "settings"]);
   const page = body ? body.dataset.appPage || "" : "";
   const pageLoader =
     window.__SUFALY_PAGE_LOADER__ &&

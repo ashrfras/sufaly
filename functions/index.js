@@ -9,7 +9,9 @@ const {
   adminTipPost,
   createPost,
   deletePost,
+  getFeedPostMedia,
   listAdminPosts,
+  listFeedPosts,
   listPosts,
   preparePostUploads
 } = require("./src/postRoutes");
@@ -25,9 +27,11 @@ exports.markNotificationsOpened = markNotificationsOpened;
 exports.handlePayouts = handlePayouts;
 exports.preparePostUploads = preparePostUploads;
 exports.listAdminPosts = listAdminPosts;
+exports.listFeedPosts = listFeedPosts;
 exports.listPosts = listPosts;
 exports.adminDownloadOriginalPostMedia = adminDownloadOriginalPostMedia;
 exports.adminLikePost = adminLikePost;
 exports.adminTipPost = adminTipPost;
 exports.createPost = createPost;
 exports.deletePost = deletePost;
+exports.getFeedPostMedia = getFeedPostMedia;

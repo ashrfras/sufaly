@@ -11,6 +11,7 @@
   var standaloneMediaQuery = null;
   var mobileNavPages = {
     dashboard: true,
+    feed: true,
     notifs: true,
     payouts: true,
     settings: true
