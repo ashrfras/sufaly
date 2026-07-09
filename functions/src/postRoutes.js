@@ -24,9 +24,11 @@ const ALLOWED_CREATE_KEYS = new Set(["draft_id", "type", "caption", "media"]);
 const ALLOWED_DELETE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_LIKE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_TIP_KEYS = new Set(["post_id", "amount"]);
+const ALLOWED_ADMIN_REPORT_CONTENT_KEYS = new Set(["post_id", "message"]);
 const ALLOWED_ADMIN_DOWNLOAD_QUERY_KEYS = new Set(["post_id", "media_index"]);
 const ALLOWED_FEED_MEDIA_QUERY_KEYS = new Set(["post_id", "media_index"]);
 const MAX_CAPTION_LENGTH = 2000;
+const MAX_REPORT_CONTENT_MESSAGE_LENGTH = 1200;
 const MAX_CAROUSEL_ITEMS = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
@@ -323,6 +325,27 @@ function parseAdminTipPostPayload(req) {
       maxLength: 160
     }),
     amount: normalizeCurrencyAmount(payload.amount, "Tip Amount")
+  };
+}
+
+function parseAdminReportContentPayload(req) {
+  ensureJsonRequest(req);
+  const payload = ensureObjectPayload(req);
+  rejectUnknownKeys(payload, ALLOWED_ADMIN_REPORT_CONTENT_KEYS);
+
+  return {
+    postId: sanitizeSingleLine(payload.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    }),
+    message: sanitizeMultiline(payload.message, {
+      label: "Report Message",
+      required: true,
+      minLength: 6,
+      maxLength: MAX_REPORT_CONTENT_MESSAGE_LENGTH
+    })
   };
 }
 
@@ -902,10 +925,15 @@ function normalizeStoredPost(documentSnapshot) {
     tips_amount: metrics.tips_amount,
     earnings_amount: metrics.earnings_amount,
     review_status: typeof data.review_status === "string" ? data.review_status : "",
+    is_content_reported: data.is_content_reported === true,
+    content_report_text: typeof data.content_report_text === "string" ? data.content_report_text : "",
+    content_reported_at: toIsoString(data.content_reported_at),
     is_approved: data.is_approved === true,
+    is_deleted: data.is_deleted === true,
     created_at: toIsoString(data.created_at),
     updated_at: toIsoString(data.updated_at),
-    submitted_at: toIsoString(data.submitted_at)
+    submitted_at: toIsoString(data.submitted_at),
+    deleted_at: toIsoString(data.deleted_at)
   };
 }
 
@@ -1074,6 +1102,7 @@ async function resolvePostsCursorSnapshot(postCollection, cursor, modelId, allow
 
 async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, options) {
   const modelId = options && typeof options.modelId === "string" ? options.modelId : "";
+  const includeDeleted = options && options.includeDeleted === true;
   const modelIds =
     options && Array.isArray(options.modelIds) ?
       options.modelIds.filter((value) => typeof value === "string" && value) :
@@ -1113,7 +1142,7 @@ async function listVisiblePostsPage(postCollection, limit, cursorSnapshot, optio
 
       const data = documentSnapshot.data() || {};
 
-      if (!isStoredPostDeleted(data)) {
+      if (includeDeleted || !isStoredPostDeleted(data)) {
         visibleDocuments.push(documentSnapshot);
       }
     });
@@ -1334,7 +1363,9 @@ const listAdminPosts = functions.region("us-central1").https.onRequest(async (re
     const {limit, cursor} = parseListPostsQuery(req);
     const postCollection = getDb().collection(POST_COLLECTION);
     const cursorSnapshot = await resolvePostsCursorSnapshot(postCollection, cursor, "");
-    const pageDocuments = await listVisiblePostsPage(postCollection, limit, cursorSnapshot);
+    const pageDocuments = await listVisiblePostsPage(postCollection, limit, cursorSnapshot, {
+      includeDeleted: true
+    });
     const hasMore = pageDocuments.length > limit;
     const visiblePageDocuments = hasMore ? pageDocuments.slice(0, limit) : pageDocuments;
     const posts = visiblePageDocuments.map(normalizeStoredPost);
@@ -1450,7 +1481,11 @@ const getFeedPostMedia = functions.region("us-central1").https.onRequest(async (
 
     const postData = postSnapshot.data() || {};
 
-    if (isStoredPostDeleted(postData) || !adminModelIds.includes(postData.model_id)) {
+    if (
+      isStoredPostDeleted(postData) ||
+      postData.is_content_reported === true ||
+      !adminModelIds.includes(postData.model_id)
+    ) {
       throw new HttpError(404, "Post media could not be found.");
     }
 
@@ -1710,6 +1745,108 @@ const adminTipPost = functions.region("us-central1").https.onRequest(async (req,
   }
 });
 
+const adminReportPostContent = functions.region("us-central1").https.onRequest(async (req, res) => {
+  if (req.method === "OPTIONS") {
+    setNoStore(res);
+    sendJson(res, 204);
+    return;
+  }
+
+  if (req.method !== "POST") {
+    setNoStore(res);
+    sendJson(res, 405, {error: "Method not allowed."});
+    return;
+  }
+
+  try {
+    const authenticated = await requireAdminModelAuth(req);
+    const {postId, message} = parseAdminReportContentPayload(req);
+    const db = getDb();
+    const {FieldValue} = getFirestoreLib();
+    const postReference = db.collection(POST_COLLECTION).doc(postId);
+    const notificationReference = db.collection(NOTIFICATION_COLLECTION).doc();
+    const actorSnapshot = buildModelSnapshot(authenticated.model);
+    const actorLabel =
+      actorSnapshot.stage_name ||
+      actorSnapshot.full_legal_name ||
+      actorSnapshot.email ||
+      "Admin";
+
+    const transactionResult = await db.runTransaction(async (transaction) => {
+      const postSnapshot = await transaction.get(postReference);
+
+      if (!postSnapshot.exists) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const postData = postSnapshot.data() || {};
+
+      if (isStoredPostDeleted(postData)) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const targetModelId = typeof postData.model_id === "string" ? postData.model_id : "";
+
+      if (!targetModelId) {
+        throw new HttpError(409, "Post owner could not be determined.");
+      }
+
+      const currentMetrics = extractStoredPostMetrics(postData);
+
+      transaction.set(postReference, {
+        is_content_reported: true,
+        content_report_text: message,
+        content_reported_at: FieldValue.serverTimestamp(),
+        content_reported_by_model_id: authenticated.model.id,
+        likes_count: 0,
+        tips_amount: 0,
+        updated_at: FieldValue.serverTimestamp()
+      }, {merge: true});
+
+      transaction.set(notificationReference, {
+        type: "post_content_report",
+        event_type: "post_content_report",
+        model_id: targetModelId,
+        target_model_id: targetModelId,
+        actor_model_id: authenticated.model.id,
+        actor_model_snapshot: actorSnapshot,
+        post_id: postId,
+        post_type: typeof postData.post_type === "string" ? postData.post_type : "",
+        post_caption: typeof postData.caption === "string" ? postData.caption : "",
+        report_message: message,
+        deducted_likes_count: currentMetrics.likes_count,
+        deducted_tips_amount: currentMetrics.tips_amount,
+        deducted_earnings_amount: currentMetrics.earnings_amount,
+        is_read: false,
+        message: actorLabel + " reported your post content.",
+        created_at: FieldValue.serverTimestamp()
+      });
+
+      return {
+        deductedEarningsAmount: currentMetrics.earnings_amount,
+        message
+      };
+    });
+
+    setNoStore(res);
+    sendJson(res, 200, {
+      ok: true,
+      id: postId,
+      is_content_reported: true,
+      content_report_text: transactionResult.message,
+      likes_count: 0,
+      tips_amount: 0,
+      earnings_amount: 0,
+      deducted_earnings_amount: transactionResult.deductedEarningsAmount,
+      notification_id: notificationReference.id,
+      message: "Content reported."
+    });
+  } catch (error) {
+    console.error("Failed to report post content from admin", error);
+    sendError(res, req, error);
+  }
+});
+
 const createPost = functions.region("us-central1").https.onRequest(async (req, res) => {
   if (req.method === "OPTIONS") {
     setNoStore(res);
@@ -1880,6 +2017,7 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 
     await postReference.set({
       is_deleted: true,
+      deleted_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp()
     }, {merge: true});
 
@@ -1898,6 +2036,7 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 module.exports = {
   adminDownloadOriginalPostMedia,
   adminLikePost,
+  adminReportPostContent,
   adminTipPost,
   createPost,
   deletePost,

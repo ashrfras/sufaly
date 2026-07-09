@@ -1,6 +1,6 @@
-const STATIC_CACHE = "sufaly-static-v5";
-const RUNTIME_CACHE = "sufaly-runtime-v5";
-const IMAGE_CACHE = "sufaly-images-v5";
+const STATIC_CACHE = "sufaly-static-v6";
+const RUNTIME_CACHE = "sufaly-runtime-v6";
+const IMAGE_CACHE = "sufaly-images-v6";
 
 const APP_SHELL_ROUTES = [
   "/",
@@ -169,7 +169,7 @@ async function cacheFirst(request, cacheName) {
 
 async function staleWhileRevalidate(request, cacheName) {
   const cache = await caches.open(cacheName);
-  const cachedResponse = await caches.match(request);
+  const cachedResponse = await cache.match(request);
   const networkResponsePromise = fetch(request).then((response) => {
     cache.put(request, response.clone());
     return response;
@@ -182,6 +182,11 @@ async function staleWhileRevalidate(request, cacheName) {
   const networkResponse = await networkResponsePromise;
   if (networkResponse) {
     return networkResponse;
+  }
+
+  const fallbackResponse = await caches.match(request);
+  if (fallbackResponse) {
+    return fallbackResponse;
   }
 
   return fetch(request);

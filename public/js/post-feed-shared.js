@@ -312,6 +312,33 @@
     ].join("");
   }
 
+  function buildDeletedBadgeMarkup() {
+    return (
+      '<span class="inline-flex items-center rounded-full border border-red-300/30 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-200">' +
+      "Deleted" +
+      "</span>"
+    );
+  }
+
+  function buildReportedContentMarkup(message) {
+    const normalizedMessage = typeof message === "string" ? message.trim() : "";
+
+    if (!normalizedMessage) {
+      return "";
+    }
+
+    return [
+      '<div class="mt-4 rounded-[18px] border border-amber-300/25 bg-amber-400/10 px-4 py-3">',
+      '<div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200">Reported content</div>',
+      '<p' +
+        getTextDisplayAttributes(normalizedMessage, "mt-2 text-sm sm:text-[15px] leading-7 text-amber-50/90") +
+        ">" +
+        escapeHtml(normalizedMessage) +
+      "</p>",
+      "</div>"
+    ].join("");
+  }
+
   function buildPostMediaMarkup(post) {
     const mediaItems =
       post && Array.isArray(post.media) ?
@@ -453,6 +480,18 @@
       );
     }
 
+    if (item.kind === "report") {
+      return (
+        '<button type="button" class="post-menu-item' +
+        escapeHtml(extraClassName) +
+        '" data-admin-report-content="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" role="menuitem">' +
+        escapeHtml(label) +
+        "</button>"
+      );
+    }
+
     return "";
   }
 
@@ -487,9 +526,13 @@
     const displayModel = getDisplayModel(post.model, settings.fallbackModel);
     const safeCaption = escapeHtml(post.caption || "");
     const postId = typeof post.id === "string" ? post.id : "";
+    const isContentReported = post.is_content_reported === true;
+    const reportedContentMarkup = isContentReported ? buildReportedContentMarkup(post.content_report_text || "") : "";
     const likeCount = formatCount(getPostLikeCount(post));
     const tipsAmount = formatCurrency(getPostTipsAmount(post));
     const earningsAmount = formatCurrency(getPostEarningsAmount(post));
+    const isDeleted = post.is_deleted === true;
+    const deletedBadgeMarkup = isDeleted ? buildDeletedBadgeMarkup() : "";
     const metaParts = [escapeHtml(getPostTimeLabel(post))];
     const authorMarkup = settings.hideAuthor ? "" : [
       '<div class="flex items-start gap-3 min-w-0">',
@@ -499,13 +542,17 @@
       '<div class="min-w-0">',
       '<div class="flex flex-wrap items-center gap-2">',
       '<div class="font-semibold">' + escapeHtml(displayModel.fullName) + "</div>",
+      deletedBadgeMarkup,
       "</div>",
       '<div class="mt-1 text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>",
       "</div>",
       "</div>"
     ].join("");
     const anonymousMetaMarkup = settings.hideAuthor ?
-      '<div class="text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>" :
+      '<div class="flex flex-wrap items-center gap-2">' +
+        '<div class="text-xs tracking-[0.14em] muted">' + metaParts.join(" | ") + "</div>" +
+        deletedBadgeMarkup +
+      "</div>" :
       "";
 
     article.className = "panel rounded-[28px] overflow-hidden";
@@ -519,14 +566,15 @@
       "</div>",
       buildPostMenuMarkup(post, settings, postId),
       "</div>",
-      safeCaption ?
+      reportedContentMarkup ||
+      (safeCaption ?
         '<p' +
           getTextDisplayAttributes(post.caption || "", "mt-4 text-sm sm:text-[15px] leading-7 soft") +
           ">" +
           safeCaption +
         "</p>" :
-        "",
-      buildPostMediaMarkup(post),
+        ""),
+      isContentReported ? "" : buildPostMediaMarkup(post),
       settings.hideMetrics ? "" : [
         '<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">',
         settings.enableAdminLikes ?

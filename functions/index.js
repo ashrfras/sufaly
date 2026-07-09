@@ -6,6 +6,7 @@ const {handlePayouts} = require("./src/payoutRoutes");
 const {
   adminDownloadOriginalPostMedia,
   adminLikePost,
+  adminReportPostContent,
   adminTipPost,
   createPost,
   deletePost,
@@ -31,6 +32,7 @@ exports.listFeedPosts = listFeedPosts;
 exports.listPosts = listPosts;
 exports.adminDownloadOriginalPostMedia = adminDownloadOriginalPostMedia;
 exports.adminLikePost = adminLikePost;
+exports.adminReportPostContent = adminReportPostContent;
 exports.adminTipPost = adminTipPost;
 exports.createPost = createPost;
 exports.deletePost = deletePost;

@@ -3,6 +3,7 @@
   const feedList = document.getElementById("feed-list");
   const feedStatus = document.getElementById("feed-status");
   const feedEmptyState = document.getElementById("feed-empty");
+  const feedLoadingIndicator = document.getElementById("feed-loading-indicator");
   const loadMoreButton = document.getElementById("load-more-posts");
   const feedLightbox = document.getElementById("feed-lightbox");
   const feedLightboxClose = document.getElementById("feed-lightbox-close");
@@ -15,12 +16,21 @@
   const tipAmountInput = document.getElementById("tip-amount");
   const tipSubmitButton = document.getElementById("tip-submit");
   const tipStatus = document.getElementById("tip-status");
+  const reportContentModal = document.getElementById("report-content-modal");
+  const reportContentModalClose = document.getElementById("report-content-modal-close");
+  const reportContentCancelButton = document.getElementById("report-content-cancel");
+  const reportContentForm = document.getElementById("report-content-form");
+  const reportContentPostIdInput = document.getElementById("report-content-post-id");
+  const reportContentMessageInput = document.getElementById("report-content-message");
+  const reportContentSubmitButton = document.getElementById("report-content-submit");
+  const reportContentStatus = document.getElementById("report-content-status");
 
   if (
     !postFeed ||
     !feedList ||
     !feedStatus ||
     !feedEmptyState ||
+    !feedLoadingIndicator ||
     !loadMoreButton ||
     !feedLightbox ||
     !feedLightboxClose ||
@@ -32,7 +42,15 @@
     !tipPostIdInput ||
     !tipAmountInput ||
     !tipSubmitButton ||
-    !tipStatus
+    !tipStatus ||
+    !reportContentModal ||
+    !reportContentModalClose ||
+    !reportContentCancelButton ||
+    !reportContentForm ||
+    !reportContentPostIdInput ||
+    !reportContentMessageInput ||
+    !reportContentSubmitButton ||
+    !reportContentStatus
   ) {
     return;
   }
@@ -42,6 +60,9 @@
   const POST_LIKE_EARNING_RATE = 0.1;
   const loadMoreButtonDefaultText = loadMoreButton.textContent.trim();
   const tipSubmitButtonDefaultText = tipSubmitButton.textContent.trim();
+  const reportContentSubmitButtonDefaultText = reportContentSubmitButton.textContent.trim();
+  const supportsAutoPagination = "IntersectionObserver" in window;
+  const loadMoreSentinel = document.createElement("div");
   const currencyFormatter = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -55,9 +76,14 @@
   let hasMorePosts = false;
   let nextPostsCursor = "";
   let hasBootstrappedFeed = false;
+  let loadMoreObserver = null;
+  let autoLoadMoreTimer = 0;
   let isTipSubmitting = false;
+  let isReportContentSubmitting = false;
   let activeTipArticle = null;
   let activeTipTrigger = null;
+  let activeReportContentArticle = null;
+  let activeReportContentTrigger = null;
 
   function getLoginUrl() {
     return "/login?next=" + encodeURIComponent(window.location.pathname || "/admin");
@@ -88,12 +114,76 @@
   function syncFeedUi() {
     const hasPosts = feedList.children.length > 0;
     const showEmptyState = hasLoadedFeed && !isFeedLoading && !hasFeedError && !hasPosts;
-    const showLoadMoreButton = hasPosts && hasMorePosts;
+    const showLoadMoreButton = hasPosts && hasMorePosts && (!supportsAutoPagination || hasFeedError);
+    const showFeedLoadingIndicator = isFeedLoading && (hasPosts || hasLoadedFeed);
 
     feedEmptyState.classList.toggle("hidden", !showEmptyState);
+    feedLoadingIndicator.classList.toggle("hidden", !showFeedLoadingIndicator);
+    feedLoadingIndicator.classList.toggle("flex", showFeedLoadingIndicator);
     loadMoreButton.classList.toggle("hidden", !showLoadMoreButton);
     loadMoreButton.disabled = isFeedLoading;
     loadMoreButton.textContent = isFeedLoading ? "Loading..." : loadMoreButtonDefaultText;
+    loadMoreSentinel.classList.toggle("hidden", !(supportsAutoPagination && hasPosts && hasMorePosts));
+  }
+
+  function shouldAutoLoadMorePosts() {
+    return (
+      supportsAutoPagination &&
+      hasLoadedFeed &&
+      hasMorePosts &&
+      !hasFeedError &&
+      !isFeedLoading &&
+      feedList.children.length > 0
+    );
+  }
+
+  function isLoadMoreSentinelNearViewport() {
+    const sentinelBounds = loadMoreSentinel.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+
+    return sentinelBounds.top <= viewportHeight + 600 && sentinelBounds.bottom >= -100;
+  }
+
+  function queueAutoLoadMorePosts() {
+    if (
+      autoLoadMoreTimer ||
+      !shouldAutoLoadMorePosts() ||
+      !isLoadMoreSentinelNearViewport()
+    ) {
+      return;
+    }
+
+    autoLoadMoreTimer = window.setTimeout(() => {
+      autoLoadMoreTimer = 0;
+
+      if (shouldAutoLoadMorePosts() && isLoadMoreSentinelNearViewport()) {
+        loadPosts({append: true});
+      }
+    }, 80);
+  }
+
+  function setupAutoPostLoading() {
+    loadMoreSentinel.setAttribute("aria-hidden", "true");
+    loadMoreSentinel.className = "hidden";
+    loadMoreSentinel.style.cssText = "height:1px;width:100%;";
+    loadMoreButton.parentElement.appendChild(loadMoreSentinel);
+
+    if (!supportsAutoPagination) {
+      return;
+    }
+
+    loadMoreObserver = new IntersectionObserver((entries) => {
+      const isVisible = entries.some((entry) => entry.isIntersecting);
+
+      if (isVisible) {
+        queueAutoLoadMorePosts();
+      }
+    }, {
+      root: null,
+      rootMargin: "600px 0px",
+      threshold: 0
+    });
+    loadMoreObserver.observe(loadMoreSentinel);
   }
 
   function closePostMenu(menuRoot) {
@@ -228,6 +318,16 @@
     });
   }
 
+  async function requestReportContent(postId, message) {
+    return apiRequest("/api/posts/admin-report-content", {
+      method: "POST",
+      body: JSON.stringify({
+        post_id: postId,
+        message
+      })
+    });
+  }
+
   function formatCount(value) {
     const parsedValue = Number(value);
 
@@ -290,7 +390,7 @@
       return items;
     }, []);
 
-    return originalMediaItems.map((item, index) => {
+    const downloadMenuItems = originalMediaItems.map((item, index) => {
       return {
         label:
           originalMediaItems.length > 1 ?
@@ -299,6 +399,12 @@
         href: buildAdminOriginalDownloadUrl(post.id.trim(), item.mediaIndex),
         downloadName: item.originalName
       };
+    });
+
+    return downloadMenuItems.concat({
+      kind: "report",
+      label: "Report content",
+      className: "text-amber-200"
     });
   }
 
@@ -319,8 +425,29 @@
     tipStatus.classList.add("muted");
   }
 
+  function setReportContentStatus(message, tone) {
+    reportContentStatus.textContent = message || "";
+    reportContentStatus.classList.remove("text-red-300", "gold", "muted");
+
+    if (tone === "error") {
+      reportContentStatus.classList.add("text-red-300");
+      return;
+    }
+
+    if (tone === "success") {
+      reportContentStatus.classList.add("gold");
+      return;
+    }
+
+    reportContentStatus.classList.add("muted");
+  }
+
   function isTipModalOpen() {
     return tipModal.dataset.open === "true";
+  }
+
+  function isReportContentModalOpen() {
+    return reportContentModal.dataset.open === "true";
   }
 
   function setTipSubmitState(isBusy) {
@@ -331,6 +458,16 @@
     tipAmountInput.disabled = isBusy;
     tipPostIdInput.disabled = isBusy;
     tipSubmitButton.textContent = isBusy ? "Saving..." : tipSubmitButtonDefaultText;
+  }
+
+  function setReportContentSubmitState(isBusy) {
+    isReportContentSubmitting = isBusy;
+    reportContentSubmitButton.disabled = isBusy;
+    reportContentCancelButton.disabled = isBusy;
+    reportContentModalClose.disabled = isBusy;
+    reportContentMessageInput.disabled = isBusy;
+    reportContentPostIdInput.disabled = isBusy;
+    reportContentSubmitButton.textContent = isBusy ? "Saving..." : reportContentSubmitButtonDefaultText;
   }
 
   function openTipModal(postId, article, triggerButton) {
@@ -353,6 +490,31 @@
     }, 40);
   }
 
+  function openReportContentModal(postId, article, triggerButton) {
+    if (!postId || !article || isReportContentSubmitting) {
+      return;
+    }
+
+    const postData = getArticlePostData(article);
+    const currentMessage =
+      typeof postData.content_report_text === "string" ? postData.content_report_text.trim() : "";
+
+    activeReportContentArticle = article;
+    activeReportContentTrigger = triggerButton instanceof HTMLElement ? triggerButton : null;
+    reportContentPostIdInput.value = postId;
+    reportContentMessageInput.value = currentMessage ||
+      "This content is unavailable because it may infringe copyright.";
+    setReportContentStatus("", "muted");
+    reportContentModal.dataset.open = "true";
+    reportContentModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("tip-modal-open");
+
+    window.setTimeout(() => {
+      reportContentMessageInput.focus();
+      reportContentMessageInput.select();
+    }, 40);
+  }
+
   function closeTipModal(options) {
     if (!isTipModalOpen() || isTipSubmitting) {
       return;
@@ -369,6 +531,28 @@
     setTipStatus("", "muted");
     activeTipArticle = null;
     activeTipTrigger = null;
+
+    if (shouldRestoreFocus && previousTrigger && typeof previousTrigger.focus === "function") {
+      previousTrigger.focus();
+    }
+  }
+
+  function closeReportContentModal(options) {
+    if (!isReportContentModalOpen() || isReportContentSubmitting) {
+      return;
+    }
+
+    const shouldRestoreFocus = !options || options.restoreFocus !== false;
+    const previousTrigger = activeReportContentTrigger;
+
+    reportContentModal.dataset.open = "false";
+    reportContentModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("tip-modal-open");
+    reportContentPostIdInput.value = "";
+    reportContentMessageInput.value = "";
+    setReportContentStatus("", "muted");
+    activeReportContentArticle = null;
+    activeReportContentTrigger = null;
 
     if (shouldRestoreFocus && previousTrigger && typeof previousTrigger.focus === "function") {
       previousTrigger.focus();
@@ -447,6 +631,20 @@
     }
 
     return article.__postData;
+  }
+
+  function replaceArticlePostData(article, nextPostData) {
+    if (!article || !nextPostData || typeof nextPostData !== "object") {
+      return;
+    }
+
+    const nextArticle = createPostElement(nextPostData);
+
+    if (!nextArticle || !article.parentElement) {
+      return;
+    }
+
+    article.parentElement.replaceChild(nextArticle, article);
   }
 
   function applyUpdatedEarningsAmount(article, nextEarningsAmount) {
@@ -601,6 +799,88 @@
     }
   }
 
+  function parseReportContentMessage(rawValue) {
+    const normalizedValue = typeof rawValue === "string" ? rawValue.trim() : "";
+
+    if (!normalizedValue) {
+      throw new Error("Enter the message to show instead of the content.");
+    }
+
+    if (normalizedValue.length < 6) {
+      throw new Error("Report message must be at least 6 characters.");
+    }
+
+    if (normalizedValue.length > 1200) {
+      throw new Error("Report message must be 1200 characters or less.");
+    }
+
+    return normalizedValue;
+  }
+
+  async function submitReportContent(event) {
+    event.preventDefault();
+
+    if (isReportContentSubmitting) {
+      return;
+    }
+
+    const postId = reportContentPostIdInput.value.trim();
+    const targetArticle = activeReportContentArticle;
+
+    if (!postId || !targetArticle) {
+      setReportContentStatus("Choose a post before reporting content.", "error");
+      return;
+    }
+
+    let reportMessage;
+
+    try {
+      reportMessage = parseReportContentMessage(reportContentMessageInput.value);
+    } catch (error) {
+      setReportContentStatus(
+        error && error.message ? error.message : "Enter a valid report message.",
+        "error"
+      );
+      reportContentMessageInput.focus();
+      return;
+    }
+
+    let shouldCloseModal = false;
+
+    setReportContentStatus("Saving report...", "muted");
+    setReportContentSubmitState(true);
+
+    try {
+      const result = await requestReportContent(postId, reportMessage);
+      const postData = getArticlePostData(targetArticle);
+
+      postData.is_content_reported = true;
+      postData.content_report_text = result.content_report_text || reportMessage;
+      postData.likes_count = 0;
+      postData.tips_amount = 0;
+      postData.earnings_amount = 0;
+      replaceArticlePostData(targetArticle, postData);
+      setFeedStatus("Content report saved and post earnings were deducted.", "success");
+      shouldCloseModal = true;
+    } catch (error) {
+      if (error && (error.status === 401 || error.status === 403)) {
+        window.location.assign(getLoginUrl());
+        return;
+      }
+
+      setReportContentStatus(
+        error && error.message ? error.message : "Unable to report this content right now.",
+        "error"
+      );
+    } finally {
+      setReportContentSubmitState(false);
+
+      if (shouldCloseModal) {
+        closeReportContentModal({restoreFocus: false});
+      }
+    }
+  }
+
   async function loadPosts(options) {
     const shouldAppend = !!(options && options.append);
 
@@ -652,6 +932,7 @@
     } finally {
       isFeedLoading = false;
       syncFeedUi();
+      queueAutoLoadMorePosts();
     }
   }
 
@@ -685,6 +966,19 @@
 
     if (menuLink && feedList.contains(menuLink)) {
       closeAllPostMenus();
+      return;
+    }
+
+    const reportContentButton = event.target.closest("[data-admin-report-content]");
+
+    if (reportContentButton && feedList.contains(reportContentButton)) {
+      event.preventDefault();
+      closeAllPostMenus();
+      openReportContentModal(
+        reportContentButton.dataset.postId || "",
+        reportContentButton.closest("article"),
+        reportContentButton
+      );
       return;
     }
 
@@ -737,13 +1031,28 @@
     closeTipModal();
   });
 
+  reportContentModalClose.addEventListener("click", () => {
+    closeReportContentModal();
+  });
+
+  reportContentCancelButton.addEventListener("click", () => {
+    closeReportContentModal();
+  });
+
   tipModal.addEventListener("click", (event) => {
     if (event.target === tipModal) {
       closeTipModal();
     }
   });
 
+  reportContentModal.addEventListener("click", (event) => {
+    if (event.target === reportContentModal) {
+      closeReportContentModal();
+    }
+  });
+
   tipForm.addEventListener("submit", submitTip);
+  reportContentForm.addEventListener("submit", submitReportContent);
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -758,6 +1067,11 @@
         return;
       }
 
+      if (isReportContentModalOpen()) {
+        closeReportContentModal();
+        return;
+      }
+
       closeFeedLightbox();
     }
   });
@@ -766,5 +1080,7 @@
     loadPosts({append: true});
   });
 
+  setupAutoPostLoading();
+  syncFeedUi();
   bootstrapFeed();
 })();

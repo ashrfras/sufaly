@@ -159,6 +159,13 @@
         }
       },
       {
+        "source": "/api/posts/admin-report-content",
+        "function": {
+          "functionId": "adminReportPostContent",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/admin-download-original",
         "function": {
           "functionId": "adminDownloadOriginalPostMedia",

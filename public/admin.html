@@ -169,6 +169,33 @@
       cursor:zoom-in;
     }
 
+    .feed-loading-indicator{
+      min-height:3rem;
+    }
+
+    .feed-loading-dot{
+      width:.65rem;
+      height:.65rem;
+      border-radius:999px;
+      background:var(--gold);
+      box-shadow:0 0 0 0 rgba(196,144,73,.34);
+      animation:feed-loading-pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes feed-loading-pulse{
+      0%, 100%{
+        opacity:.45;
+        transform:scale(.85);
+        box-shadow:0 0 0 0 rgba(196,144,73,.22);
+      }
+
+      50%{
+        opacity:1;
+        transform:scale(1);
+        box-shadow:0 0 0 8px rgba(196,144,73,0);
+      }
+    }
+
     .post-menu-trigger{
       width:42px;
       height:42px;
@@ -331,6 +358,16 @@
             </p>
           </div>
 
+          <div
+            id="feed-loading-indicator"
+            class="feed-loading-indicator hidden mt-4 items-center justify-center gap-3 rounded-2xl border line bg-[rgba(255,255,255,.025)] px-4 py-3 text-sm muted"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="feed-loading-dot" aria-hidden="true"></span>
+            <span>Loading more posts...</span>
+          </div>
+
           <div class="mt-4 flex justify-center">
             <button
               id="load-more-posts"
@@ -418,6 +455,62 @@
           </button>
           <button id="tip-submit" type="submit" class="h-11 px-5 rounded-xl btn-gold text-sm font-semibold">
             Save tip
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div
+    id="report-content-modal"
+    class="tip-modal"
+    data-open="false"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-labelledby="report-content-modal-title"
+  >
+    <div class="tip-modal-panel panel p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div id="report-content-modal-title" class="text-lg sm:text-xl font-semibold">Report content</div>
+          <p class="mt-1 text-sm leading-6 soft">
+            This replaces the visible content with your message and deducts this post's earnings.
+          </p>
+        </div>
+
+        <button
+          id="report-content-modal-close"
+          type="button"
+          class="tip-modal-close btn-soft text-xl leading-none shrink-0"
+          aria-label="Close report content modal"
+        >
+          ×
+        </button>
+      </div>
+
+      <form id="report-content-form" class="mt-5">
+        <input id="report-content-post-id" type="hidden" />
+
+        <label class="block">
+          <span class="text-sm font-medium">Message shown instead of the content</span>
+          <textarea
+            id="report-content-message"
+            rows="5"
+            autocomplete="off"
+            placeholder="This content is unavailable because it may infringe copyright."
+            class="tip-input mt-2 w-full rounded-[20px] px-4 py-3 text-sm resize-y min-h-[140px]"
+          ></textarea>
+        </label>
+
+        <div id="report-content-status" class="mt-3 min-h-[1.25rem] text-sm muted" aria-live="polite"></div>
+
+        <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <button id="report-content-cancel" type="button" class="h-11 px-4 rounded-xl btn-soft text-sm font-medium">
+            Cancel
+          </button>
+          <button id="report-content-submit" type="submit" class="h-11 px-5 rounded-xl btn-gold text-sm font-semibold">
+            Confirm report
           </button>
         </div>
       </form>
