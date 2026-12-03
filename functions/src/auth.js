@@ -140,7 +140,7 @@ function clearSessionCookie(res, req) {
 }
 
 function setNoStore(res) {
-  res.set("Cache-Control", "no-store, no-cache, max-age=0, must-revalidate");
+  res.set("Cache-Control", "private, no-store, no-cache, max-age=0, must-revalidate");
   res.set("Pragma", "no-cache");
   res.set("Expires", "0");
 }

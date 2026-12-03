@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const functions = require("firebase-functions/v1");
+const sharp = require("sharp");
 const {getDb, getFirestoreLib, getStorageBucket} = require("./firebase");
 const {
   POST_IMAGE_DERIVATIVE_OPTIONS,
@@ -26,6 +27,7 @@ const ALLOWED_ADMIN_LIKE_KEYS = new Set(["post_id"]);
 const ALLOWED_ADMIN_TIP_KEYS = new Set(["post_id", "amount"]);
 const ALLOWED_ADMIN_REPORT_CONTENT_KEYS = new Set(["post_id", "message"]);
 const ALLOWED_ADMIN_DOWNLOAD_QUERY_KEYS = new Set(["post_id", "media_index"]);
+const ALLOWED_ADMIN_WEBP_KEYS = new Set(["post_id", "media_index", "watermark_url"]);
 const ALLOWED_FEED_MEDIA_QUERY_KEYS = new Set(["post_id", "media_index"]);
 const MAX_CAPTION_LENGTH = 2000;
 const MAX_REPORT_CONTENT_MESSAGE_LENGTH = 1200;
@@ -37,6 +39,8 @@ const MAX_POST_PAGE_SIZE = 12;
 const SIGNED_UPLOAD_TTL_MS = 1000 * 60 * 15;
 const DOWNLOAD_URL_BASE = "https://firebasestorage.googleapis.com/v0/b/";
 const POST_LIKE_EARNING_RATE = 0.1;
+const SOCIAL_IMAGE_MAX_DIMENSION = 1400;
+const SOCIAL_IMAGE_MAX_BYTES = 200 * 1024;
 
 const MIME_EXTENSION_MAP = {
   "image/jpeg": ".jpg",
@@ -513,6 +517,111 @@ function buildDownloadUrl(bucketName, storagePath, token) {
     "?alt=media&token=" +
     encodeURIComponent(token)
   );
+}
+
+function parseAdminWebpPayload(req) {
+  ensureJsonRequest(req);
+  const payload = ensureObjectPayload(req);
+  rejectUnknownKeys(payload, ALLOWED_ADMIN_WEBP_KEYS);
+  const watermarkUrl = sanitizeSingleLine(payload.watermark_url, {
+    label: "Watermark URL",
+    required: true,
+    minLength: 4,
+    maxLength: 300
+  });
+
+  return {
+    postId: sanitizeSingleLine(payload.post_id, {
+      label: "Post ID",
+      required: true,
+      minLength: 6,
+      maxLength: 160
+    }),
+    mediaIndex: normalizeMediaIndex(payload.media_index),
+    watermarkUrl
+  };
+}
+
+function escapeSvgText(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function createSocialWebp(sourceBuffer, watermarkUrl) {
+  const sourceMetadata = await sharp(sourceBuffer, {failOn: "error"}).metadata();
+
+  if (!sourceMetadata.width || !sourceMetadata.height) {
+    throw new HttpError(400, "Image dimensions could not be read.");
+  }
+
+  const autoOrientedWidth = sourceMetadata.autoOrient && sourceMetadata.autoOrient.width ?
+    sourceMetadata.autoOrient.width :
+    sourceMetadata.width;
+  const autoOrientedHeight = sourceMetadata.autoOrient && sourceMetadata.autoOrient.height ?
+    sourceMetadata.autoOrient.height :
+    sourceMetadata.height;
+  const initialScale = Math.min(
+    1,
+    SOCIAL_IMAGE_MAX_DIMENSION / autoOrientedWidth,
+    SOCIAL_IMAGE_MAX_DIMENSION / autoOrientedHeight
+  );
+  let width = Math.max(1, Math.round(autoOrientedWidth * initialScale));
+  let height = Math.max(1, Math.round(autoOrientedHeight * initialScale));
+
+  for (let resizeAttempt = 0; resizeAttempt < 12; resizeAttempt += 1) {
+    const resizedBuffer = await sharp(sourceBuffer, {failOn: "error"})
+      .rotate()
+      .resize(width, height, {fit: "inside", withoutEnlargement: true})
+      .toBuffer();
+    const resizedMetadata = await sharp(resizedBuffer).metadata();
+    const outputWidth = resizedMetadata.width;
+    const outputHeight = resizedMetadata.height;
+    const fontSize = Math.max(12, Math.min(24, Math.round(Math.min(outputWidth, outputHeight) * 0.025)));
+    const watermarkSvg = Buffer.from(
+      '<svg width="' + outputWidth + '" height="' + outputHeight + '" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><filter id="watermark-shadow" x="-30%" y="-30%" width="160%" height="160%">' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="2" result="blur"/>' +
+      '<feOffset in="blur" dx="1.5" dy="2" result="offsetBlur"/>' +
+      '<feComponentTransfer in="offsetBlur"><feFuncA type="linear" slope="0.8"/></feComponentTransfer>' +
+      '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" ' +
+      'font-family="Arial, sans-serif" font-size="' + fontSize + '" font-weight="500" ' +
+      'fill="white" fill-opacity="0.78" stroke="black" stroke-opacity="0.48" stroke-width="1" ' +
+      'paint-order="stroke fill" filter="url(#watermark-shadow)">' +
+      escapeSvgText(watermarkUrl) + '</text></svg>'
+    );
+    const preparedImage = sharp(resizedBuffer)
+      .composite([{input: watermarkSvg, gravity: "southeast"}]);
+
+    let low = 10;
+    let high = 95;
+    let bestForSize = null;
+
+    while (low <= high) {
+      const quality = Math.floor((low + high) / 2);
+      const candidate = await preparedImage.clone().webp({quality, effort: 6, smartSubsample: true}).toBuffer();
+
+      if (candidate.length <= SOCIAL_IMAGE_MAX_BYTES) {
+        bestForSize = candidate;
+        low = quality + 1;
+      } else {
+        high = quality - 1;
+      }
+    }
+
+    if (bestForSize) {
+      return bestForSize;
+    }
+
+    width = Math.max(1, Math.round(width * 0.85));
+    height = Math.max(1, Math.round(height * 0.85));
+  }
+
+  throw new HttpError(422, "The image could not be compressed below 200 KB.");
 }
 
 async function ensureDownloadToken(fileRef, metadata) {
@@ -1558,6 +1667,63 @@ const adminDownloadOriginalPostMedia = functions.region("us-central1").https.onR
   }
 });
 
+const adminDownloadWebpPostMedia = functions
+  .region("us-central1")
+  .runWith({memory: "1GB", timeoutSeconds: 120})
+  .https.onRequest(async (req, res) => {
+    if (req.method === "OPTIONS") {
+      setNoStore(res);
+      sendJson(res, 204);
+      return;
+    }
+
+    if (req.method !== "POST") {
+      setNoStore(res);
+      sendJson(res, 405, {error: "Method not allowed."});
+      return;
+    }
+
+    try {
+      await requireAdminModelAuth(req);
+      const {postId, mediaIndex, watermarkUrl} = parseAdminWebpPayload(req);
+      const postSnapshot = await getDb().collection(POST_COLLECTION).doc(postId).get();
+
+      if (!postSnapshot.exists || isStoredPostDeleted(postSnapshot.data() || {})) {
+        throw new HttpError(404, "Post could not be found.");
+      }
+
+      const originalMedia = resolveOriginalPostMediaDownload(postSnapshot.data() || {}, mediaIndex);
+
+      if (!originalMedia.contentType.startsWith("image/")) {
+        throw new HttpError(400, "Download webp is available for images only.");
+      }
+
+      const bucket = await getStorageBucket();
+      let sourceBuffer;
+
+      try {
+        [sourceBuffer] = await bucket.file(originalMedia.storagePath).download();
+      } catch (error) {
+        if (error && (error.code === 404 || error.code === 412)) {
+          throw new HttpError(404, "Original image could not be found.");
+        }
+        throw error;
+      }
+
+      const webpBuffer = await createSocialWebp(sourceBuffer, watermarkUrl);
+      const baseName = originalMedia.fileName.replace(/\.[^.]+$/, "") || "social-image";
+
+      setNoStore(res);
+      res.set("Content-Type", "image/webp");
+      res.set("Content-Disposition", buildContentDispositionHeader(baseName + ".webp"));
+      res.set("Content-Length", String(webpBuffer.length));
+      res.status(200).send(webpBuffer);
+    } catch (error) {
+      console.error("Failed to create admin webp download", error);
+      sendError(res, req, error);
+    }
+  });
+
 const adminLikePost = functions.region("us-central1").https.onRequest(async (req, res) => {
   if (req.method === "OPTIONS") {
     setNoStore(res);
@@ -2034,6 +2200,7 @@ const deletePost = functions.region("us-central1").https.onRequest(async (req, r
 });
 
 module.exports = {
+  adminDownloadWebpPostMedia,
   adminDownloadOriginalPostMedia,
   adminLikePost,
   adminReportPostContent,

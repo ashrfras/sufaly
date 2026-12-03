@@ -390,22 +390,126 @@
       return items;
     }, []);
 
-    const downloadMenuItems = originalMediaItems.map((item, index) => {
-      return {
+    const downloadMenuItems = originalMediaItems.reduce((items, item, index) => {
+      const mediaItem = mediaItems[item.mediaIndex] || {};
+      const isImage = typeof mediaItem.content_type === "string" && mediaItem.content_type.startsWith("image/");
+
+      if (isImage) {
+        items.push({
+          kind: "download-webp",
+          label: originalMediaItems.length > 1 ? "Download webp " + String(index + 1) : "Download webp",
+          mediaIndex: item.mediaIndex
+        });
+      }
+
+      items.push({
         label:
           originalMediaItems.length > 1 ?
             "Download original " + String(index + 1) :
             "Download original",
         href: buildAdminOriginalDownloadUrl(post.id.trim(), item.mediaIndex),
         downloadName: item.originalName
-      };
-    });
+      });
+
+      return items;
+    }, []);
 
     return downloadMenuItems.concat({
       kind: "report",
       label: "Report content",
       className: "text-amber-200"
     });
+  }
+
+  function createWebpLoadingOverlay() {
+    const overlay = document.createElement("div");
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.style.cssText = [
+      "position:fixed",
+      "inset:0",
+      "z-index:150",
+      "display:flex",
+      "align-items:center",
+      "justify-content:center",
+      "background:rgba(9,8,12,.72)",
+      "backdrop-filter:blur(10px)"
+    ].join(";");
+    overlay.innerHTML = [
+      '<div class="panel rounded-[24px] px-7 py-6 flex flex-col items-center gap-4 shadow-2xl">',
+      '<div class="feed-loading-dot" aria-hidden="true"></div>',
+      '<p class="soft text-sm font-medium">Preparing optimized webp...</p>',
+      '<p class="muted text-xs">This may take a few seconds.</p>',
+      "</div>"
+    ].join("");
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  async function downloadSocialWebp(postId, mediaIndex, triggerButton) {
+    const watermarkUrl = window.prompt("Enter the watermark URL to place on the image:");
+
+    if (watermarkUrl === null) {
+      return;
+    }
+
+    const normalizedUrl = watermarkUrl.trim();
+
+    if (!normalizedUrl) {
+      setFeedStatus("Enter a watermark URL.", "error");
+      return;
+    }
+
+    setFeedStatus("Preparing optimized webp...", "muted");
+    const loadingOverlay = createWebpLoadingOverlay();
+
+    if (triggerButton) {
+      triggerButton.disabled = true;
+      triggerButton.setAttribute("aria-busy", "true");
+    }
+
+    try {
+      const response = await fetch("/api/posts/admin-download-webp", {
+        method: "POST",
+        credentials: "include",
+        headers: {"Content-Type": "application/json", "Accept": "image/webp, application/json"},
+        body: JSON.stringify({post_id: postId, media_index: mediaIndex, watermark_url: normalizedUrl})
+      });
+
+      if (!response.ok) {
+        const payload = await parseJson(response);
+        const error = new Error(payload.error || "Unable to prepare the webp image.");
+        error.status = response.status;
+        throw error;
+      }
+
+      const blob = await response.blob();
+      const disposition = response.headers.get("Content-Disposition") || "";
+      const nameMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+      const fileName = nameMatch ? decodeURIComponent(nameMatch[1]) : "social-image.webp";
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setFeedStatus("Webp downloaded.", "success");
+    } catch (error) {
+      if (error && (error.status === 401 || error.status === 403)) {
+        window.location.assign(getLoginUrl());
+        return;
+      }
+      setFeedStatus(error && error.message ? error.message : "Unable to prepare the webp image.", "error");
+    } finally {
+      loadingOverlay.remove();
+
+      if (triggerButton) {
+        triggerButton.disabled = false;
+        triggerButton.removeAttribute("aria-busy");
+      }
+    }
   }
 
   function setTipStatus(message, tone) {
@@ -970,6 +1074,19 @@
     }
 
     const reportContentButton = event.target.closest("[data-admin-report-content]");
+
+    const downloadWebpButton = event.target.closest("[data-admin-download-webp]");
+
+    if (downloadWebpButton && feedList.contains(downloadWebpButton)) {
+      event.preventDefault();
+      closeAllPostMenus();
+      downloadSocialWebp(
+        downloadWebpButton.dataset.postId || "",
+        Number.parseInt(downloadWebpButton.dataset.mediaIndex || "", 10),
+        downloadWebpButton
+      );
+      return;
+    }
 
     if (reportContentButton && feedList.contains(reportContentButton)) {
       event.preventDefault();

@@ -173,6 +173,13 @@
         }
       },
       {
+        "source": "/api/posts/admin-download-webp",
+        "function": {
+          "functionId": "adminDownloadWebpPostMedia",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/posts/delete",
         "function": {
           "functionId": "deletePost",

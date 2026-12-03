@@ -7,7 +7,7 @@
 
   const errorBox = document.querySelector("[data-login-error]");
   const submitButton = document.querySelector("[data-login-submit]");
-  const allowedNextPaths = new Set(["/dashboard", "/admin", "/notifs", "/payouts", "/settings"]);
+  const allowedNextPaths = new Set(["/dashboard", "/feed", "/admin", "/notifs", "/payouts", "/settings"]);
 
   function getNextPath() {
     const searchParams = new URLSearchParams(window.location.search);

@@ -492,6 +492,20 @@
       );
     }
 
+    if (item.kind === "download-webp") {
+      return (
+        '<button type="button" class="post-menu-item' +
+        escapeHtml(extraClassName) +
+        '" data-admin-download-webp="true" data-post-id="' +
+        escapeHtml(postId) +
+        '" data-media-index="' +
+        escapeHtml(String(item.mediaIndex)) +
+        '" role="menuitem">' +
+        escapeHtml(label) +
+        "</button>"
+      );
+    }
+
     return "";
   }
 

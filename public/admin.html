@@ -320,9 +320,18 @@
             </div>
           </a>
 
-          <button type="button" data-logout class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">
-            Logout
-          </button>
+          <nav class="flex items-center gap-2">
+            <a href="/settings" class="px-4 py-2 rounded-xl btn-soft text-sm font-medium">Settings</a>
+            <a href="/feed" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-soft text-sm font-medium">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 3h12a2 2 0 0 1 2 2v12" />
+                <rect x="3" y="6" width="15" height="15" rx="2" />
+                <circle cx="7.5" cy="10.5" r="1.25" fill="currentColor" stroke="none" />
+                <path d="m3 17 4-4 3 3 3-4 5 5" />
+              </svg>
+              Feed
+            </a>
+          </nav>
         </div>
       </div>
     </header>

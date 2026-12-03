@@ -4,6 +4,7 @@ const {getCurrentModel, prepareProfileImageUpload} = require("./src/modelRoutes"
 const {listNotifications, markNotificationsOpened} = require("./src/notificationRoutes");
 const {handlePayouts} = require("./src/payoutRoutes");
 const {
+  adminDownloadWebpPostMedia,
   adminDownloadOriginalPostMedia,
   adminLikePost,
   adminReportPostContent,
@@ -31,6 +32,7 @@ exports.listAdminPosts = listAdminPosts;
 exports.listFeedPosts = listFeedPosts;
 exports.listPosts = listPosts;
 exports.adminDownloadOriginalPostMedia = adminDownloadOriginalPostMedia;
+exports.adminDownloadWebpPostMedia = adminDownloadWebpPostMedia;
 exports.adminLikePost = adminLikePost;
 exports.adminReportPostContent = adminReportPostContent;
 exports.adminTipPost = adminTipPost;
