@@ -105,6 +105,38 @@
       box-shadow:inset 0 0 0 1px rgba(196,144,73,.08);
     }
 
+    .back-to-top{
+      position:fixed;
+      z-index:30;
+      right:calc(1rem + env(safe-area-inset-right, 0px));
+      bottom:calc(5.25rem + env(safe-area-inset-bottom, 0px));
+      width:44px;
+      height:44px;
+      place-items:center;
+      border:1px solid var(--line-strong);
+      border-radius:50%;
+      background:rgba(25,23,29,.72);
+      color:var(--text);
+      box-shadow:0 4px 16px rgba(0,0,0,.2);
+      cursor:pointer;
+    }
+
+    .back-to-top:not([hidden]){
+      display:grid;
+    }
+
+    .back-to-top:hover,
+    .back-to-top:focus-visible{
+      background:var(--bg);
+      color:var(--gold);
+    }
+
+    @media (min-width:768px){
+      .back-to-top{
+        bottom:calc(1.5rem + env(safe-area-inset-bottom, 0px));
+      }
+    }
+
     .avatar-ring{
       border:1px solid var(--line-strong);
       background:rgba(255,255,255,.03);
@@ -242,8 +274,8 @@
     .composer-trigger-field{
       min-height:52px;
       border-radius:999px;
-      padding-top:.85rem;
-      padding-bottom:.85rem;
+      padding-top:.5rem;
+      padding-bottom:.5rem;
       display:flex;
       align-items:center;
     }
@@ -611,8 +643,8 @@
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
       <div class="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-5 lg:gap-6">
         <!-- Sidebar -->
-        <aside class="space-y-5 dashboard-sidebar">
-          <section class="panel rounded-[26px] p-5">
+        <aside class="flex flex-col gap-5 dashboard-sidebar">
+          <section class="hidden lg:block panel rounded-[26px] p-5">
             <div class="flex items-center gap-4">
               <div class="w-16 h-16 rounded-2xl avatar-ring flex items-center justify-center gold font-semibold text-lg shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
               <div class="min-w-0">
@@ -658,8 +690,13 @@
               <div class="w-11 h-11 rounded-full avatar-ring flex items-center justify-center gold font-semibold text-sm shrink-0" data-model-text="initials" data-model-avatar="profile_image_url">S</div>
 
               <div class="flex-1 min-w-0">
-                <div class="w-full rounded-[26px] px-4 btn-soft composer-input composer-trigger-field text-sm sm:text-[15px] soft">
-                  What would you like to share today?
+                <div class="w-full justify-between gap-3 rounded-[26px] px-4 btn-soft composer-input composer-trigger-field text-[13px] sm:text-sm soft">
+                  <span>What would you like to share today?</span>
+                  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--gold)] text-[#16131A]" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
                 </div>
               </div>
             </div>
@@ -788,6 +825,12 @@
         </section>
       </div>
     </main>
+
+    <button id="back-to-top" class="back-to-top" type="button" aria-label="Back to top" hidden>
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5m-6 6 6-6 6 6" />
+      </svg>
+    </button>
 
     <!-- Mobile bottom nav -->
     <nav class="md:hidden fixed bottom-0 inset-x-0 z-50 border-t line bg-[rgba(25,23,29,.94)] backdrop-blur-xl">

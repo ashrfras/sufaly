@@ -42,6 +42,7 @@
 
   const uploadTypeButtons = Array.from(document.querySelectorAll(".upload-type-btn"));
   const composerTrigger = document.getElementById("composer-trigger");
+  const backToTopButton = document.getElementById("back-to-top");
   const composerModal = document.getElementById("composer-modal");
   const composerClose = document.getElementById("composer-close");
   const postText = document.getElementById("post-text");
@@ -1098,6 +1099,24 @@
   composerTrigger.addEventListener("click", () => {
     openComposerModal();
   });
+
+  if (backToTopButton) {
+    const updateBackToTopVisibility = () => {
+      backToTopButton.hidden = window.scrollY <= 240;
+    };
+
+    window.addEventListener("scroll", updateBackToTopVisibility, {passive: true});
+    updateBackToTopVisibility();
+
+    backToTopButton.addEventListener("click", (event) => {
+      if (event.detail === 0) {
+        composerTrigger.focus({preventScroll: true});
+      }
+
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({top: 0, behavior: prefersReducedMotion ? "auto" : "smooth"});
+    });
+  }
 
   composerClose.addEventListener("click", () => {
     closeComposerModal();
